@@ -1,0 +1,6 @@
+{
+  "appId": "cl.jean.nbamanager",
+  "appName": "NBA Manager",
+  "webDir": "dist",
+  "android": { "backgroundColor": "#0f1420" }
+}

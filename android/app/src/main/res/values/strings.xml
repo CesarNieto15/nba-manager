@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NBA Manager</string>
+    <string name="title_activity_main">NBA Manager</string>
+    <string name="package_name">cl.jean.nbamanager</string>
+    <string name="custom_url_scheme">cl.jean.nbamanager</string>
+</resources>

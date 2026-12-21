@@ -51,7 +51,7 @@ export function validateTrade(game: GameState, trade: Trade): string[] {
 
     const standardAfter = pr.standardCount - outgoing.filter((p) => !p.contract?.twoWay).length + incoming.filter((p) => !p.contract?.twoWay).length;
     const twoWayAfter = pr.twoWayCount - outgoing.filter((p) => p.contract?.twoWay).length + incoming.filter((p) => p.contract?.twoWay).length;
-    if (standardAfter > 15) errors.push(`${name} quedaría con ${standardAfter} jugadores (máximo 15).`);
+    if (standardAfter > Math.max(15, pr.standardCount)) errors.push(`${name} quedaría con ${standardAfter} jugadores (máximo 15).`);
     if (twoWayAfter > 3) errors.push(`${name} quedaría con más de 3 contratos two-way.`);
 
     if (after <= cap.cap || inSal <= 0) continue;

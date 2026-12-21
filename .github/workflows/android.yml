@@ -1,0 +1,59 @@
+name: APK de Android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Pruebas del motor
+        run: npm test
+
+      - name: Compilar la app web
+        run: npm run build
+
+      - name: Copiar la app al proyecto Android
+        run: npx cap sync android
+
+      - name: Compilar el APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Renombrar el APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk nba-manager.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nba-manager-apk
+          path: nba-manager.apk
+
+      - name: Publicar en la versión "ultima"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ultima --yes --cleanup-tag || true
+          gh release create ultima nba-manager.apk \
+            --title "Última versión" \
+            --notes "APK compilado automáticamente desde ${GITHUB_SHA::7}. Descárgalo desde el teléfono e instálalo (permite instalar apps de origen desconocido)." \
+            --target "$GITHUB_SHA"

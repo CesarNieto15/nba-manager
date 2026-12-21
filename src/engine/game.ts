@@ -46,7 +46,11 @@ export function newGame(league: League, userTeamId: number, seed: number): GameS
   };
   if (!game.caps[league.season]) game.caps[league.season] = capFor(game, league.season);
   generateDraftClass(league, league.season, rngFor(game));
+  // Las plantillas reales pueden traer más de 15 contratos: la IA ajusta las suyas; la tuya la decides tú.
+  fixAiRosters(game, rngFor(game));
   sendMessage(game, "info", "¡Bienvenido!", `Eres el nuevo gerente general de ${teamName(game, userTeamId)}. La temporada empieza hoy.`);
+  const count = teamPayroll(game, userTeamId).standardCount;
+  if (count > ROSTER_MAX) sendMessage(game, "contract", "Plantilla sobre el máximo", `Tienes ${count} contratos estándar y el máximo es ${ROSTER_MAX}. Corta o intercambia jugadores: si no, antes de la próxima temporada se cortará automáticamente al de menor valor.`);
   return game;
 }
 
@@ -401,7 +405,17 @@ export interface SimResult {
  * Simula hasta el objetivo o hasta que haya algo que decidir.
  * `stopOn` dice qué motivos interrumpen (por defecto: tu turno en el draft y las renovaciones).
  */
-export function simulate(game: GameState, target: SimTarget, stopOn: StopReason[] = ["draft-pick", "resign-window", "trade-offer"]): SimResult {
+export function simulate(game: GameState, target: SimTarget, stopOn: StopReason[] = DEFAULT_STOPS): SimResult {
+  const steps = simulateSteps(game, target, stopOn);
+  let r = steps.next();
+  while (!r.done) r = steps.next();
+  return r.value;
+}
+
+export const DEFAULT_STOPS: StopReason[] = ["draft-pick", "resign-window", "trade-offer"];
+
+/** Igual que simulate, pero entrega el control después de cada día (para no congelar la pantalla). */
+export function* simulateSteps(game: GameState, target: SimTarget, stopOn: StopReason[] = DEFAULT_STOPS): Generator<number, SimResult> {
   const start = game.date;
   const startSeasonState = game.season;
   const monthEnd = addMonth(start);
@@ -435,6 +449,7 @@ export function simulate(game: GameState, target: SimTarget, stopOn: StopReason[
     if (game.date !== before) days++;
     if (stop === "draft-pick") return { days, stop };
     if (stop && stopOn.includes(stop)) return { days, stop };
+    yield days;
   }
   return { days, stop: null };
 }

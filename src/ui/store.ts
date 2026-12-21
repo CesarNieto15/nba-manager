@@ -1,0 +1,53 @@
+import { del, get, set } from "idb-keyval";
+import type { GameState } from "../engine/state.js";
+
+/** Partidas guardadas en el teléfono (IndexedDB). */
+export interface SaveMeta {
+  id: string;
+  teamId: number;
+  teamName: string;
+  date: string;
+  season: number;
+  updatedAt: number;
+}
+
+const LIST_KEY = "nba-manager:saves";
+const gameKey = (id: string) => `nba-manager:save:${id}`;
+
+export async function listSaves(): Promise<SaveMeta[]> {
+  return ((await get<SaveMeta[]>(LIST_KEY)) ?? []).sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+export async function saveGame(id: string, game: GameState): Promise<void> {
+  const team = game.league.teams.find((t) => t.id === game.userTeamId)!;
+  const meta: SaveMeta = {
+    id,
+    teamId: team.id,
+    teamName: `${team.city} ${team.name}`,
+    date: game.date,
+    season: game.league.season,
+    updatedAt: Date.now(),
+  };
+  await set(gameKey(id), game);
+  const list = (await listSaves()).filter((s) => s.id !== id);
+  await set(LIST_KEY, [meta, ...list]);
+}
+
+export async function loadGame(id: string): Promise<GameState | undefined> {
+  return get<GameState>(gameKey(id));
+}
+
+export async function deleteSave(id: string): Promise<void> {
+  await del(gameKey(id));
+  await set(LIST_KEY, (await listSaves()).filter((s) => s.id !== id));
+}
+
+/** Exporta la partida a un archivo JSON (para pasarla a otro teléfono). */
+export function exportGame(game: GameState): void {
+  const blob = new Blob([JSON.stringify(game)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `nba-manager-${game.league.season}-${game.date}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}

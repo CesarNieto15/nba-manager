@@ -17,7 +17,8 @@ Diseño del juego: ver el documento "Diseño del juego: mánager NBA" del proyec
 - [x] Intercambios con reglas salariales: propones, la IA te manda ofertas y hace cambios entre sus equipos
 - [x] Draft con lotería real, selecciones futuras intercambiables y contratos de novato
 - [x] Bandeja de mensajes con fichajes, lesiones, ofertas y resultados
-- [ ] App y APK
+- [x] App para el celular: panel, plantilla, rotación, renovaciones, liga, mercado, intercambios, draft, finanzas y mensajes
+- [x] APK de Android compilado automáticamente en GitHub Actions
 
 ## Uso
 
@@ -33,4 +34,17 @@ npm run sim:career -- 5 1     # juega 5 temporadas completas (draft, mercado, ca
 ```bash
 python3 scripts/data/fetch_bref.py 2027     # descarga plantillas, estadísticas y contratos (Basketball Reference)
 npx tsx scripts/data/buildLeague.ts 2027    # calcula atributos y genera src/data/league-2027.json
+```
+
+## Instalar en Android
+
+Cada vez que se sube un cambio a `main`, GitHub Actions compila el APK y lo publica en la versión
+[ultima](../../releases/tag/ultima). Desde el teléfono, entra a esa página con tu cuenta de GitHub,
+descarga `nba-manager.apk` e instálalo (Android pedirá permiso para instalar apps de origen desconocido).
+Para pasárselo a otra persona, mándale el archivo APK directamente.
+
+## Probar en el PC
+
+```bash
+npm run dev      # abre http://localhost:5173 (mejor con la vista de celular del navegador)
 ```
