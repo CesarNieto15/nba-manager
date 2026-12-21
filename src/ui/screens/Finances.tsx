@@ -1,3 +1,4 @@
+import { show } from "../../engine/display.js";
 import { capLevel, contractEnd, luxuryTax, salaryIn } from "../../engine/cap.js";
 import { playerOvr } from "../../engine/ratings.js";
 import { capFor, teamPayroll } from "../../engine/state.js";
@@ -47,7 +48,7 @@ export function Finances() {
             <tbody>
               {roster.map((p) => (
                 <tr key={p.id} onClick={() => go({ name: "player", id: p.id })}>
-                  <td>{p.name} <small className="muted">{playerOvr(p)}</small></td>
+                  <td>{p.name} <small className="muted">{show(playerOvr(p))}</small></td>
                   {seasons.map((s) => {
                     const v = salaryIn(p, s);
                     const opt = p.contract?.option && contractEnd(p) === s ? (p.contract.option === "player" ? " J" : " E") : "";

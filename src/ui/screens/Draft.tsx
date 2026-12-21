@@ -1,3 +1,4 @@
+import { show } from "../../engine/display.js";
 import { draftScore, prospects } from "../../engine/draft.js";
 import { userDraftPick } from "../../engine/game.js";
 import { playerOvr } from "../../engine/ratings.js";
@@ -48,7 +49,7 @@ export function DraftScreen() {
                 <li key={s.pick} className={s.ownerId === game.userTeamId ? "me" : ""}>
                   <span>{s.pick}.</span>
                   <span className="team-cell"><Logo abbrev={abbrev(game, s.ownerId)} size={18} /> {abbrev(game, s.ownerId)}{s.ownerId !== s.originalTeamId ? ` (vía ${abbrev(game, s.originalTeamId)})` : ""}</span>
-                  <span>{p ? `${p.name} (${playerOvr(p)})` : s === current ? "en el reloj" : ""}</span>
+                  <span>{p ? `${p.name} (${show(playerOvr(p))})` : s === current ? "en el reloj" : ""}</span>
                 </li>
               );
             })}
@@ -62,10 +63,10 @@ export function DraftScreen() {
           {available.slice(0, 60).map((p, i) => (
             <li key={p.id} className="player-row">
               <span className="rot-num">{i + 1}</span>
-              <span className={ovrClass(playerOvr(p))}>{playerOvr(p)}</span>
+              <span className={ovrClass(playerOvr(p))}>{show(playerOvr(p))}</span>
               <span className="player-main" onClick={() => go({ name: "player", id: p.id })}>
                 <strong>{p.name}</strong>
-                <small>{p.pos} · {season - p.born} años · {p.heightCm} cm · POT {p.hidden.pot}</small>
+                <small>{p.pos} · {season - p.born} años · {p.heightCm} cm · POT {show(p.hidden.pot)}</small>
               </span>
               {myTurn && (
                 <button

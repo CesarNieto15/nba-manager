@@ -1,5 +1,6 @@
 import { contractEnd, salaryIn } from "../engine/cap.js";
 import { formatDate } from "../engine/calendar.js";
+import { show } from "../engine/display.js";
 import { playerOvr } from "../engine/ratings.js";
 import type { GameState } from "../engine/state.js";
 import type { Player, StatLine } from "../engine/types.js";
@@ -46,4 +47,12 @@ export const PHASE_LABEL: Record<GameState["phase"], string> = {
   preseason: "Pretemporada",
 };
 
-export const ovrClass = (ovr: number) => (ovr >= 70 ? "ovr ovr-star" : ovr >= 60 ? "ovr ovr-good" : ovr >= 50 ? "ovr ovr-ok" : "ovr ovr-low");
+/** Clase de color según la media (recibe la escala interna, decide con la tipo 2K). */
+export const ovrClass = (internal: number) => {
+  const v = show(internal);
+  return v >= 90 ? "ovr ovr-star" : v >= 82 ? "ovr ovr-good" : v >= 74 ? "ovr ovr-ok" : "ovr ovr-low";
+};
+
+/** Media tipo 2K de un jugador. */
+export const ovr2k = (p: Player) => show(playerOvr(p));
+export const pot2k = (p: Player) => show(p.hidden.pot);

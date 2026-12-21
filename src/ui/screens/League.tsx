@@ -2,22 +2,23 @@ import { useState } from "react";
 import { addDays, keyDates } from "../../engine/calendar.js";
 import { standings } from "../../engine/season.js";
 import type { StatLine } from "../../engine/types.js";
-import { useGame } from "../App.js";
+import { Tabs, useGame } from "../App.js";
+import { DraftScreen } from "./Draft.js";
 import { Logo } from "../Logo.js";
 import { abbrev, date, seasonLabel, team } from "../format.js";
 
-type Tab = "tabla" | "playoffs" | "resultados" | "lideres" | "historial";
+export type LeagueTab = "tabla" | "playoffs" | "resultados" | "lideres" | "draft" | "historial";
 
-export function LeagueScreen({ initialTab }: { initialTab?: string }) {
-  const [tab, setTab] = useState<Tab>((initialTab as Tab) ?? "tabla");
-  const tabs: [Tab, string][] = [["tabla", "Tabla"], ["playoffs", "Playoffs"], ["resultados", "Resultados"], ["lideres", "Líderes"], ["historial", "Historial"]];
+export function LeagueScreen({ tab, setTab }: { tab: LeagueTab; setTab: (t: LeagueTab) => void }) {
+  const { game } = useGame();
   return (
     <div className="stack">
-      <div className="tabs scroll">
-        {tabs.map(([k, l]) => (
-          <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{l}</button>
-        ))}
-      </div>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        items={[["tabla", "Tabla"], ["playoffs", "Playoffs"], ["resultados", "Resultados"], ["lideres", "Líderes"], ["draft", game.phase === "draft" ? "Draft •" : "Draft"], ["historial", "Historial"]]}
+      />
+      {tab === "draft" && <DraftScreen />}
       {tab === "tabla" && <Standings />}
       {tab === "playoffs" && <Playoffs />}
       {tab === "resultados" && <Results />}

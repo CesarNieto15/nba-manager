@@ -2,6 +2,7 @@ import { addDays, keyDates } from "./calendar.js";
 import { salaryIn } from "./cap.js";
 import { pickId, pickValue, type DraftPick } from "./draft.js";
 import { Rng } from "./random.js";
+import { show } from "./display.js";
 import { playerOvr } from "./ratings.js";
 import { capFor, millions, sendMessage, teamName, teamPayroll, type GameState, type Trade, type TradeOffer, type TradeSide } from "./state.js";
 import type { Player } from "./types.js";
@@ -128,7 +129,7 @@ export function executeTrade(game: GameState, trade: Trade): void {
 export function describeSide(game: GameState, side: TradeSide): string {
   const parts = side.playerIds.map((id) => {
     const p = playerById(game, id)!;
-    return `${p.name} (OVR ${playerOvr(p)}, ${millions(capHit(game, p))})`;
+    return `${p.name} (${show(playerOvr(p))}, ${millions(capHit(game, p))})`;
   });
   for (const id of side.pickIds) {
     const pick = pickById(game, id)!;

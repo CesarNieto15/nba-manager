@@ -1,3 +1,4 @@
+import { show } from "../../engine/display.js";
 import { useMemo, useState } from "react";
 import { salaryIn } from "../../engine/cap.js";
 import { pickId } from "../../engine/draft.js";
@@ -49,7 +50,7 @@ export function TradeBuilder(props: { partner?: number; give?: number[]; get?: n
         <ul className="list compact">
           {players.map((p) => (
             <li key={p.id} className={`player-row selectable${selected.includes(p.id) ? " selected" : ""}`} onClick={() => toggle(selected, setSel, p.id)}>
-              <span className={ovrClass(playerOvr(p))}>{playerOvr(p)}</span>
+              <span className={ovrClass(playerOvr(p))}>{show(playerOvr(p))}</span>
               <span className="player-main">
                 <strong>{p.name}</strong>
                 <small>{p.pos} · {age(game, p)} años · {money(salaryIn(p, game.league.season))}</small>

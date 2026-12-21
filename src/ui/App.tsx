@@ -5,36 +5,42 @@ import type { GameState } from "../engine/state.js";
 import { tradesOpen } from "../engine/trade.js";
 import { abbrev, date, PHASE_LABEL } from "./format.js";
 import { saveGame } from "./store.js";
+import { Logo } from "./Logo.js";
 import { Dashboard } from "./screens/Dashboard.js";
-import { DraftScreen } from "./screens/Draft.js";
-import { Finances } from "./screens/Finances.js";
 import { Inbox } from "./screens/Inbox.js";
-import { LeagueScreen } from "./screens/League.js";
-import { Market } from "./screens/Market.js";
+import { LeagueScreen, type LeagueTab } from "./screens/League.js";
+import { Market, type MarketTab } from "./screens/Market.js";
 import { PlayerView } from "./screens/PlayerView.js";
-import { Roster } from "./screens/Roster.js";
+import { Roster, type TeamTab } from "./screens/Roster.js";
 import { Settings } from "./screens/Settings.js";
 import { Start } from "./screens/Start.js";
-import { Logo } from "./Logo.js";
-import { TradeBuilder } from "./screens/Trade.js";
 
 export type Screen =
   | { name: "panel" }
-  | { name: "roster"; tab?: "plantilla" | "rotacion" | "renovar" }
-  | { name: "player"; id: number }
-  | { name: "league"; tab?: string }
-  | { name: "market"; tab?: "libres" | "ofertas" }
-  | { name: "trade"; partner?: number; give?: number[]; get?: number[] }
-  | { name: "draft" }
-  | { name: "finances" }
+  | { name: "team"; tab: TeamTab }
+  | { name: "league"; tab: LeagueTab }
+  | { name: "market"; tab: MarketTab; partner?: number; give?: number[]; get?: number[] }
   | { name: "inbox" }
+  | { name: "player"; id: number }
   | { name: "settings" };
+
+const SECTIONS = ["panel", "team", "league", "market", "inbox"];
+const TITLES: Record<Screen["name"], string> = {
+  panel: "Inicio",
+  team: "Mi equipo",
+  league: "Liga",
+  market: "Mercado",
+  inbox: "Mensajes",
+  player: "Jugador",
+  settings: "Ajustes",
+};
 
 interface Ctx {
   game: GameState;
   rev: number;
   update: () => void;
   go: (s: Screen) => void;
+  replace: (s: Screen) => void;
   toast: (msg: string) => void;
   sim: (target: SimTarget) => void;
   quit: () => void;
@@ -84,9 +90,11 @@ function GameShell({ saveId, game, onQuit }: { saveId: string; game: GameState; 
   }, []);
 
   const go = useCallback((s: Screen) => {
-    setStack((st) => (s.name === "panel" || ["roster", "league", "market", "inbox"].includes(s.name) ? [s] : [...st, s]));
+    setStack((st) => (SECTIONS.includes(s.name) ? [s] : [...st, s]));
     window.scrollTo(0, 0);
   }, []);
+  /** Cambia de pestaña sin agregar un paso al botón "volver". */
+  const replace = useCallback((s: Screen) => setStack((st) => [...st.slice(0, -1), s]), []);
   const back = () => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st));
 
   const sim = useCallback(
@@ -108,8 +116,8 @@ function GameShell({ saveId, game, onQuit }: { saveId: string; game: GameState; 
       update();
       const stop = result.done ? result.value.stop : null;
       if (stop) toast(STOP_TEXT[stop]);
-      if (stop === "draft-pick") go({ name: "draft" });
-      else if (stop === "resign-window") go({ name: "roster", tab: "renovar" });
+      if (stop === "draft-pick") go({ name: "league", tab: "draft" });
+      else if (stop === "resign-window") go({ name: "team", tab: "renovar" });
       else if (stop === "trade-offer") go({ name: "market", tab: "ofertas" });
     },
     [game, go, running, toast, update],
@@ -122,7 +130,7 @@ function GameShell({ saveId, game, onQuit }: { saveId: string; game: GameState; 
   };
 
   const screen = stack[stack.length - 1]!;
-  const ctx: Ctx = { game, rev, update, go, toast, sim: (t) => void sim(t), quit };
+  const ctx: Ctx = { game, rev, update, go, replace, toast, sim: (t) => void sim(t), quit };
   const unread = game.inbox.filter((m) => !m.read).length;
   const rec = game.season.records[game.userTeamId];
   const userTeam = game.league.teams.find((t) => t.id === game.userTeamId)!;
@@ -137,7 +145,7 @@ function GameShell({ saveId, game, onQuit }: { saveId: string; game: GameState; 
             <Logo abbrev={abbrev(game, game.userTeamId)} size={38} />
           )}
           <div className="topbar-info">
-            <strong>{userTeam.city} {userTeam.name}</strong>
+            <strong>{stack.length > 1 ? TITLES[screen.name] : `${userTeam.city} ${userTeam.name}`}</strong>
             <span>
               {date(game.date)} · {PHASE_LABEL[game.phase]}
               {rec && (game.phase === "regular" || game.phase === "playin" || game.phase === "playoffs") ? ` · ${rec.w}-${rec.l}` : ""}
@@ -146,15 +154,15 @@ function GameShell({ saveId, game, onQuit }: { saveId: string; game: GameState; 
           <button className="icon-btn" onClick={() => go({ name: "settings" })} aria-label="Ajustes">⚙</button>
         </header>
 
-        <main className="content">{renderScreen(screen)}</main>
+        <main className="content">{renderScreen(screen, replace)}</main>
 
         <SimBar running={running} onStop={() => (stopRef.current = true)} />
 
         <nav className="bottomnav">
           <NavButton label="Inicio" icon="🏠" active={screen.name === "panel"} onClick={() => go({ name: "panel" })} />
-          <NavButton label="Plantilla" icon="👥" active={screen.name === "roster"} onClick={() => go({ name: "roster" })} />
-          <NavButton label="Liga" icon="🏆" active={screen.name === "league"} onClick={() => go({ name: "league" })} />
-          <NavButton label="Mercado" icon="💼" active={screen.name === "market" || screen.name === "trade"} onClick={() => go({ name: "market" })} />
+          <NavButton label="Mi equipo" icon="👥" active={screen.name === "team"} onClick={() => go({ name: "team", tab: "plantilla" })} />
+          <NavButton label="Liga" icon="🏆" active={screen.name === "league"} onClick={() => go({ name: "league", tab: "tabla" })} />
+          <NavButton label="Mercado" icon="💼" badge={game.tradeOffers.filter((o) => o.status === "pending").length} active={screen.name === "market"} onClick={() => go({ name: "market", tab: "libres" })} />
           <NavButton label="Mensajes" icon="✉" badge={unread} active={screen.name === "inbox"} onClick={() => go({ name: "inbox" })} />
         </nav>
         {toastMsg && <div className="toast">{toastMsg}</div>}
@@ -163,29 +171,34 @@ function GameShell({ saveId, game, onQuit }: { saveId: string; game: GameState; 
   );
 }
 
-function renderScreen(s: Screen): ReactNode {
+function renderScreen(s: Screen, replace: (s: Screen) => void): ReactNode {
   switch (s.name) {
     case "panel":
       return <Dashboard />;
-    case "roster":
-      return <Roster initialTab={s.tab} />;
+    case "team":
+      return <Roster tab={s.tab} setTab={(tab) => replace({ ...s, tab })} />;
     case "player":
       return <PlayerView id={s.id} />;
     case "league":
-      return <LeagueScreen initialTab={s.tab} />;
+      return <LeagueScreen tab={s.tab} setTab={(tab) => replace({ ...s, tab })} />;
     case "market":
-      return <Market initialTab={s.tab} />;
-    case "trade":
-      return <TradeBuilder partner={s.partner} give={s.give} get={s.get} />;
-    case "draft":
-      return <DraftScreen />;
-    case "finances":
-      return <Finances />;
+      return <Market tab={s.tab} partner={s.partner} give={s.give} get={s.get} setTab={(tab) => replace({ name: "market", tab })} />;
     case "inbox":
       return <Inbox />;
     case "settings":
       return <Settings />;
   }
+}
+
+/** Pestañas fijas bajo la barra superior. */
+export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: [T, string][] }) {
+  return (
+    <div className="tabs sticky">
+      {items.map(([k, label]) => (
+        <button key={k} className={value === k ? "active" : ""} onClick={() => onChange(k)}>{label}</button>
+      ))}
+    </div>
+  );
 }
 
 function NavButton(props: { label: string; icon: string; active: boolean; badge?: number; onClick: () => void }) {
@@ -226,32 +239,62 @@ function milestones(game: GameState): { target: SimTarget; label: string }[] {
   return out;
 }
 
+const NEXT_HINT: Record<GameState["phase"], string> = {
+  regular: "Temporada regular",
+  playin: "Play-in",
+  playoffs: "Playoffs",
+  offseason: "Próximo: draft (25 jun)",
+  draft: "Draft en curso",
+  resign: "Próximo: agencia libre (1 jul)",
+  freeAgency: "Próximo: pretemporada (1 oct)",
+  preseason: "Próximo: inicio de temporada (20 oct)",
+};
+
 function SimBar({ running, onStop }: { running: { target: SimTarget; days: number } | null; onStop: () => void }) {
   const { game, sim } = useGame();
   const [open, setOpen] = useState(false);
   if (running) {
     return (
       <div className="simbar running">
-        <span>Simulando… {date(game.date)} ({running.days} días)</span>
+        <span>⏩ Simulando… {date(game.date)} ({running.days} días)</span>
         <button className="btn danger" onClick={onStop}>Detener</button>
       </div>
     );
   }
   const draftBlocked = game.phase === "draft" && game.draft?.slots.find((s) => s.playerId === undefined)?.ownerId === game.userTeamId && !game.settings.autoDraft;
+  const run = (t: SimTarget) => {
+    setOpen(false);
+    sim(t);
+  };
   return (
-    <div className="simbar">
+    <>
       {open && (
-        <div className="sim-menu" onClick={() => setOpen(false)}>
-          {milestones(game).map((m) => (
-            <button key={m.target} className="sim-menu-item" onClick={() => sim(m.target)}>{m.label}</button>
-          ))}
+        <div className="sheet-backdrop" onClick={() => setOpen(false)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-head">
+              <strong>Simular</strong>
+              <small className="muted">Hoy: {date(game.date)} · {PHASE_LABEL[game.phase]}</small>
+            </div>
+            <div className="sheet-quick">
+              <button className="btn" onClick={() => run("day")}>1 día</button>
+              <button className="btn" onClick={() => run("week")}>1 semana</button>
+              <button className="btn" onClick={() => run("month")}>1 mes</button>
+            </div>
+            <p className="muted small">O avanzar hasta:</p>
+            {milestones(game).map((m) => (
+              <button key={m.target} className="sheet-item" onClick={() => run(m.target)}>{m.label} ›</button>
+            ))}
+            <p className="muted small">La simulación se detiene sola si te toca elegir en el draft, renovar contratos o te llega una oferta.</p>
+          </div>
         </div>
       )}
-      <span className="simbar-label">Simular</span>
-      <button className="btn" disabled={draftBlocked} onClick={() => sim("day")}>Día</button>
-      <button className="btn" disabled={draftBlocked} onClick={() => sim("week")}>Semana</button>
-      <button className="btn" disabled={draftBlocked} onClick={() => sim("month")}>Mes</button>
-      <button className="btn primary" disabled={draftBlocked} onClick={() => setOpen((o) => !o)}>Hasta… ▾</button>
-    </div>
+      <div className="simbar">
+        <div className="simbar-info">
+          <small className="muted">{draftBlocked ? "Elige tu jugador para seguir" : NEXT_HINT[game.phase]}</small>
+        </div>
+        <button className="btn" disabled={draftBlocked} onClick={() => sim("day")}>+1 día</button>
+        <button className="btn primary" disabled={draftBlocked} onClick={() => setOpen(true)}>▶ Simular…</button>
+      </div>
+    </>
   );
 }

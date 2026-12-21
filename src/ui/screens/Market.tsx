@@ -1,29 +1,29 @@
 import { useState } from "react";
 import { askFor, freeAgents } from "../../engine/freeAgency.js";
 import { playerOvr } from "../../engine/ratings.js";
-import { describeSide, respondToOffer, tradesOpen } from "../../engine/trade.js";
+import { describeSide, respondToOffer } from "../../engine/trade.js";
 import type { Position } from "../../engine/types.js";
-import { useGame } from "../App.js";
+import { Tabs, useGame } from "../App.js";
+import { TradeBuilder } from "./Trade.js";
 import { date, money, team } from "../format.js";
 import { Logo } from "../Logo.js";
 import { PlayerRow } from "./Roster.js";
 
-type Tab = "libres" | "ofertas";
+export type MarketTab = "libres" | "cambio" | "ofertas";
 
-export function Market({ initialTab }: { initialTab?: Tab }) {
-  const { game, go } = useGame();
-  const [tab, setTab] = useState<Tab>(initialTab ?? "libres");
+export function Market(props: { tab: MarketTab; setTab: (t: MarketTab) => void; partner?: number; give?: number[]; get?: number[] }) {
+  const { game } = useGame();
   const pending = game.tradeOffers.filter((o) => o.status === "pending").length;
   return (
     <div className="stack">
-      <div className="tabs">
-        <button className={tab === "libres" ? "active" : ""} onClick={() => setTab("libres")}>Agentes libres</button>
-        <button className={tab === "ofertas" ? "active" : ""} onClick={() => setTab("ofertas")}>Ofertas{pending ? ` (${pending})` : ""}</button>
-      </div>
-      <button className="btn primary" disabled={!tradesOpen(game)} onClick={() => go({ name: "trade" })}>
-        {tradesOpen(game) ? "Proponer un intercambio" : "Intercambios cerrados en esta fecha"}
-      </button>
-      {tab === "libres" ? <FreeAgents /> : <Offers />}
+      <Tabs
+        value={props.tab}
+        onChange={props.setTab}
+        items={[["libres", "Agentes libres"], ["cambio", "Proponer cambio"], ["ofertas", `Ofertas${pending ? ` (${pending})` : ""}`]]}
+      />
+      {props.tab === "libres" && <FreeAgents />}
+      {props.tab === "cambio" && <TradeBuilder key={`${props.partner}-${props.give?.join()}-${props.get?.join()}`} partner={props.partner} give={props.give} get={props.get} />}
+      {props.tab === "ofertas" && <Offers />}
     </div>
   );
 }

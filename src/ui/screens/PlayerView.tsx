@@ -1,3 +1,4 @@
+import { show, showAttr } from "../../engine/display.js";
 import { useState } from "react";
 import { contractEnd, salaryIn } from "../../engine/cap.js";
 import { askFor, makeOffer, releasePlayer, signingMethod } from "../../engine/freeAgency.js";
@@ -30,7 +31,7 @@ export function PlayerView({ id }: { id: number }) {
   return (
     <div className="stack">
       <section className="card player-hero" style={{ borderColor: t?.colors[0] }}>
-        <span className={`${ovrClass(ovr)} big`}>{ovr}</span>
+        <span className={`${ovrClass(ovr)} big`}>{show(ovr)}</span>
         {t && <Logo abbrev={t.abbrev} size={44} />}
         <div>
           <h2>{p.name}</h2>
@@ -41,7 +42,7 @@ export function PlayerView({ id }: { id: number }) {
             {p.retired ? "Retirado" : p.prospect ? `Prospecto del draft ${p.prospect}` : t ? `${t.city} ${t.name}` : "Agente libre"}
             {p.injuryGames > 0 ? ` · 🩹 lesionado ${p.injuryGames} partidos` : ""}
           </p>
-          <p className="muted small">Potencial estimado: {p.hidden.pot}{p.draft ? ` · Draft ${p.draft.season}, n.º ${p.draft.pick} (${abbrev(game, p.draft.teamId)})` : ""}</p>
+          <p className="muted small">Potencial estimado: {show(p.hidden.pot)}{p.draft ? ` · Draft ${p.draft.season}, n.º ${p.draft.pick} (${abbrev(game, p.draft.teamId)})` : ""}</p>
         </div>
       </section>
 
@@ -51,8 +52,8 @@ export function PlayerView({ id }: { id: number }) {
           {LABELS.map(([k, label]) => (
             <div key={k} className="rating">
               <span>{label}</span>
-              <div className="bar"><div style={{ width: `${p.ratings[k]}%` }} /></div>
-              <strong>{p.ratings[k]}</strong>
+              <div className="bar"><div style={{ width: `${showAttr(p.ratings[k])}%` }} /></div>
+              <strong>{showAttr(p.ratings[k])}</strong>
             </div>
           ))}
         </div>
@@ -81,7 +82,7 @@ export function PlayerView({ id }: { id: number }) {
         )}
         {mine && (
           <div className="button-grid">
-            <button className="btn" onClick={() => go({ name: "trade", give: [p.id] })}>Ofrecer en un cambio</button>
+            <button className="btn" onClick={() => go({ name: "market", tab: "cambio", give: [p.id] })}>Ofrecer en un cambio</button>
             <button
               className="btn danger"
               onClick={() => {
@@ -98,7 +99,7 @@ export function PlayerView({ id }: { id: number }) {
           </div>
         )}
         {!mine && p.teamId !== null && !p.retired && (
-          <button className="btn" onClick={() => go({ name: "trade", partner: p.teamId!, get: [p.id] })}>Pedir en un cambio</button>
+          <button className="btn" onClick={() => go({ name: "market", tab: "cambio", partner: p.teamId!, get: [p.id] })}>Pedir en un cambio</button>
         )}
       </section>
 

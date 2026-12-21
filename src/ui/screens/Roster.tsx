@@ -1,30 +1,35 @@
+import { show } from "../../engine/display.js";
 import { useState } from "react";
 import { rotationOrder } from "../../engine/gameSim.js";
 import { expiring, offerResign, resignAsk, declineTeamOption } from "../../engine/game.js";
 import { contractEnd, salaryIn } from "../../engine/cap.js";
 import { playerOvr } from "../../engine/ratings.js";
 import type { Player } from "../../engine/types.js";
-import { useGame } from "../App.js";
+import { Tabs, useGame } from "../App.js";
+import { Finances } from "./Finances.js";
 import { age, contractText, money, ovrClass, perGame, seasonLabel } from "../format.js";
 
-type Tab = "plantilla" | "rotacion" | "renovar";
+export type TeamTab = "plantilla" | "rotacion" | "renovar" | "finanzas";
 
-export function Roster({ initialTab }: { initialTab?: Tab }) {
+export function Roster({ tab, setTab }: { tab: TeamTab; setTab: (t: TeamTab) => void }) {
   const { game } = useGame();
-  const [tab, setTab] = useState<Tab>(initialTab ?? "plantilla");
   const exp = expiring(game, game.userTeamId);
   const options = game.league.players.filter(
     (p) => p.teamId === game.userTeamId && p.contract?.option === "team" && contractEnd(p) === game.league.season + 1,
   );
   return (
     <div className="stack">
-      <div className="tabs">
-        <button className={tab === "plantilla" ? "active" : ""} onClick={() => setTab("plantilla")}>Plantilla</button>
-        <button className={tab === "rotacion" ? "active" : ""} onClick={() => setTab("rotacion")}>Rotación</button>
-        <button className={tab === "renovar" ? "active" : ""} onClick={() => setTab("renovar")}>
-          Renovar{exp.length + options.length ? ` (${exp.length + options.length})` : ""}
-        </button>
-      </div>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        items={[
+          ["plantilla", "Plantilla"],
+          ["rotacion", "Rotación"],
+          ["renovar", `Contratos${exp.length + options.length ? ` (${exp.length + options.length})` : ""}`],
+          ["finanzas", "Finanzas"],
+        ]}
+      />
+      {tab === "finanzas" && <Finances />}
       {tab === "plantilla" && <RosterTable />}
       {tab === "rotacion" && <Rotation />}
       {tab === "renovar" && <Renewals expiringPlayers={exp} options={options} />}
@@ -38,7 +43,7 @@ export function PlayerRow({ p, extra }: { p: Player; extra?: React.ReactNode }) 
   const ovr = playerOvr(p);
   return (
     <li className="player-row" onClick={() => go({ name: "player", id: p.id })}>
-      <span className={ovrClass(ovr)}>{ovr}</span>
+      <span className={ovrClass(ovr)}>{show(ovr)}</span>
       <span className="player-main">
         <strong>
           {p.name}
@@ -46,7 +51,7 @@ export function PlayerRow({ p, extra }: { p: Player; extra?: React.ReactNode }) 
           {p.contract?.twoWay ? <span className="tag">2W</span> : null}
         </strong>
         <small>
-          {p.pos} · {age(game, p)} años · POT {p.hidden.pot} · {contractText(game, p)}
+          {p.pos} · {age(game, p)} años · POT {show(p.hidden.pot)} · {contractText(game, p)}
         </small>
       </span>
       <span className="player-side">{extra ?? (s ? `${perGame(s, "pts")} pts` : "")}</span>
@@ -101,7 +106,7 @@ function Rotation() {
         {order.map((p, i) => (
           <li key={p.id} className={`player-row${i === 5 ? " divider" : ""}`}>
             <span className="rot-num">{i < 5 ? "T" : i + 1}</span>
-            <span className={ovrClass(playerOvr(p))}>{playerOvr(p)}</span>
+            <span className={ovrClass(playerOvr(p))}>{show(playerOvr(p))}</span>
             <span className="player-main">
               <strong>{p.name}{p.injuryGames > 0 ? <span className="tag danger">🩹</span> : null}</strong>
               <small>{p.pos} · ~{minutes[i] ?? 0} min</small>
@@ -152,7 +157,7 @@ function Renewals({ expiringPlayers, options }: { expiringPlayers: Player[]; opt
               const declined = game.declinedTeamOptions.includes(p.id);
               return (
                 <li key={p.id} className="player-row">
-                  <span className={ovrClass(playerOvr(p))}>{playerOvr(p)}</span>
+                  <span className={ovrClass(playerOvr(p))}>{show(playerOvr(p))}</span>
                   <span className="player-main">
                     <strong>{p.name}</strong>
                     <small>{money(salaryIn(p, game.league.season + 1))} en {seasonLabel(game.league.season + 1)}</small>

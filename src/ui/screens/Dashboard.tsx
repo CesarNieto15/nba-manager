@@ -24,8 +24,8 @@ export function Dashboard() {
 
   const cta: { text: string; action: () => void }[] = [];
   const draftTurn = game.phase === "draft" && game.draft?.slots.find((s) => s.playerId === undefined)?.ownerId === me;
-  if (draftTurn) cta.push({ text: "Te toca elegir en el draft", action: () => go({ name: "draft" }) });
-  if (game.phase === "resign" && expiring(game, me).length) cta.push({ text: `Tienes ${expiring(game, me).length} contratos por renovar`, action: () => go({ name: "roster", tab: "renovar" }) });
+  if (draftTurn) cta.push({ text: "Te toca elegir en el draft", action: () => go({ name: "league", tab: "draft" }) });
+  if (game.phase === "resign" && expiring(game, me).length) cta.push({ text: `Tienes ${expiring(game, me).length} contratos por renovar`, action: () => go({ name: "team", tab: "renovar" }) });
   if (game.phase === "freeAgency" || game.phase === "preseason") cta.push({ text: "El mercado de agentes libres está abierto", action: () => go({ name: "market", tab: "libres" }) });
   const pendingOffers = game.tradeOffers.filter((o) => o.status === "pending").length;
   if (pendingOffers) cta.push({ text: `Tienes ${pendingOffers} oferta(s) de intercambio`, action: () => go({ name: "market", tab: "ofertas" }) });
@@ -36,6 +36,8 @@ export function Dashboard() {
         <button key={c.text} className="cta" onClick={c.action}>{c.text} ›</button>
       ))}
 
+      <SeasonGuide />
+
       <section className="card team-hero">
         <Logo abbrev={team.abbrev} size={64} />
         <div className="grow">
@@ -43,7 +45,7 @@ export function Dashboard() {
           <p className="big-number">{rec.w}-{rec.l}</p>
           <p className="muted">{rank}.º en el {team.conf === "East" ? "Este" : "Oeste"} · dif. {((rec.pf - rec.pa) / Math.max(1, rec.w + rec.l)).toFixed(1)} por partido</p>
         </div>
-        <button className="btn" onClick={() => go({ name: "league" })}>Ver tabla</button>
+        <button className="btn" onClick={() => go({ name: "league", tab: "tabla" })}>Ver tabla</button>
       </section>
 
       {upcoming.length > 0 && (
@@ -97,15 +99,6 @@ export function Dashboard() {
         </ul>
       </section>
 
-      <section className="card">
-        <h3>Accesos</h3>
-        <div className="button-grid">
-          <button className="btn" onClick={() => go({ name: "draft" })}>Draft</button>
-          <button className="btn" onClick={() => go({ name: "finances" })}>Finanzas</button>
-          <button className="btn" onClick={() => go({ name: "trade" })}>Proponer cambio</button>
-          <button className="btn" onClick={() => go({ name: "league", tab: "historial" })}>Historial</button>
-        </div>
-      </section>
     </div>
   );
 }
@@ -118,7 +111,7 @@ export function PayrollCard() {
   const pos = (x: number) => `${Math.min(100, (x / max) * 100)}%`;
   const tax = luxuryTax(cap, pr.total);
   return (
-    <section className="card" onClick={() => go({ name: "finances" })}>
+    <section className="card" onClick={() => go({ name: "team", tab: "finanzas" })}>
       <div className="row-between">
         <h3>Nómina</h3>
         <strong>{money(pr.total)}</strong>
@@ -141,6 +134,83 @@ export function PayrollCard() {
         {pr.total < cap.cap ? ` · espacio ${money(cap.cap - pr.total)}` : ""}
         {tax > 0 ? ` · impuesto estimado ${money(tax)}` : ""}
       </p>
+    </section>
+  );
+}
+
+const STEPS = [
+  { label: "Temporada regular", when: "20 oct" },
+  { label: "Fecha límite de cambios", when: "5 feb" },
+  { label: "Play-in y playoffs", when: "abr-jun" },
+  { label: "Draft", when: "25 jun" },
+  { label: "Renovaciones", when: "hasta 30 jun" },
+  { label: "Agencia libre", when: "1 jul" },
+  { label: "Pretemporada", when: "1 oct" },
+];
+
+/** Guía del año: en qué parte vas y qué conviene hacer ahora. */
+function SeasonGuide() {
+  const { game, go } = useGame();
+  const beforeDeadline = game.date < keyDates(game.league.season).tradeDeadline;
+  let step = 0;
+  let tip = "";
+  let actions: { label: string; run: () => void }[] = [];
+  switch (game.phase) {
+    case "regular":
+      step = beforeDeadline ? 0 : 1;
+      tip = beforeDeadline
+        ? "Ajusta la rotación, revisa las ofertas y busca cambios antes de la fecha límite."
+        : "Ya no se puede hacer cambios. Puedes fichar agentes libres y renovar a quienes terminan contrato.";
+      actions = beforeDeadline
+        ? [{ label: "Rotación", run: () => go({ name: "team", tab: "rotacion" }) }, { label: "Proponer cambio", run: () => go({ name: "market", tab: "cambio" }) }]
+        : [{ label: "Contratos", run: () => go({ name: "team", tab: "renovar" }) }, { label: "Agentes libres", run: () => go({ name: "market", tab: "libres" }) }];
+      break;
+    case "playin":
+    case "playoffs":
+      step = 2;
+      tip = "Ahora solo se simula. Sigue la llave de playoffs.";
+      actions = [{ label: "Ver playoffs", run: () => go({ name: "league", tab: "playoffs" }) }];
+      break;
+    case "offseason":
+    case "draft":
+      step = 3;
+      tip = game.phase === "draft" ? "Elige a tu jugador cuando sea tu turno." : "Revisa los prospectos y el orden del draft. Ya se puede hacer cambios.";
+      actions = [{ label: "Ir al draft", run: () => go({ name: "league", tab: "draft" }) }];
+      break;
+    case "resign":
+      step = 4;
+      tip = "Renueva a los jugadores que quieras conservar y decide las opciones de equipo antes del 1 de julio.";
+      actions = [{ label: "Contratos", run: () => go({ name: "team", tab: "renovar" }) }];
+      break;
+    case "freeAgency":
+      step = 5;
+      tip = "Haz ofertas a los agentes libres: responden a medida que simulas días.";
+      actions = [{ label: "Agentes libres", run: () => go({ name: "market", tab: "libres" }) }, { label: "Finanzas", run: () => go({ name: "team", tab: "finanzas" }) }];
+      break;
+    case "preseason":
+      step = 6;
+      tip = "Deja la plantilla entre 13 y 15 jugadores y ordena la rotación.";
+      actions = [{ label: "Plantilla", run: () => go({ name: "team", tab: "plantilla" }) }, { label: "Rotación", run: () => go({ name: "team", tab: "rotacion" }) }];
+      break;
+  }
+  return (
+    <section className="card guide">
+      <h3>Qué hacer ahora</h3>
+      <ol className="timeline">
+        {STEPS.map((s, i) => (
+          <li key={s.label} className={i === step ? "now" : i < step ? "done" : ""}>
+            <span className="dot" />
+            <span>{s.label}</span>
+            <small>{s.when}</small>
+          </li>
+        ))}
+      </ol>
+      <p>{tip}</p>
+      <div className="button-grid">
+        {actions.map((a) => (
+          <button key={a.label} className="btn" onClick={a.run}>{a.label}</button>
+        ))}
+      </div>
     </section>
   );
 }

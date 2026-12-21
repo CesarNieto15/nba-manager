@@ -1,3 +1,4 @@
+import { show } from "../../engine/display.js";
 import { useEffect, useState } from "react";
 import leagueData from "../../data/league-2027.json";
 import { newGame } from "../../engine/game.js";
@@ -49,7 +50,7 @@ export function Start({ onOpen }: { onOpen: (id: string, game: GameState) => voi
       <div className="start">
         <button className="link" onClick={() => setChoosing(false)}>‹ Volver</button>
         <h1>Elige tu equipo</h1>
-        <p className="muted">Temporada 2026-27 con plantillas y contratos reales. El nivel es el promedio de sus 8 mejores jugadores.</p>
+        <p className="muted">Temporada 2026-27 con plantillas y contratos reales. La media es la de sus 8 mejores jugadores.</p>
         {(["East", "West"] as const).map((conf) => (
           <section key={conf}>
             <h2>{conf === "East" ? "Conferencia Este" : "Conferencia Oeste"}</h2>
@@ -62,7 +63,7 @@ export function Start({ onOpen }: { onOpen: (id: string, game: GameState) => voi
                     <Logo abbrev={t.abbrev} size={40} />
                     <span>
                       <strong>{t.name}</strong>
-                      <small>{t.city} · nivel {s.toFixed(1)}</small>
+                      <small>{t.city} · media {show(s)}</small>
                     </span>
                   </button>
                 ))}
