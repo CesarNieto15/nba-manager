@@ -4,6 +4,8 @@ import { expiring } from "../../engine/game.js";
 import { standings } from "../../engine/season.js";
 import { capFor, teamPayroll } from "../../engine/state.js";
 import { useGame } from "../App.js";
+import { Court } from "../Court.js";
+import { BigRecord, Grade } from "../Record.js";
 import { Logo } from "../Logo.js";
 import { NewsList, OwnerCard } from "./Legacy.js";
 import { abbrev, date, money, seasonLabel } from "../format.js";
@@ -37,19 +39,23 @@ export function Dashboard() {
         <button key={c.text} className="cta" onClick={c.action}>{c.text} ›</button>
       ))}
 
+      <section className="card scoreboard" onClick={() => go({ name: "league", tab: "tabla" })}>
+        <Logo abbrev={team.abbrev} size={44} />
+        <h2>Temporada {seasonLabel(game.league.season)}</h2>
+        <BigRecord w={rec.w} l={rec.l} />
+        <div className="scoreboard-foot">
+          <Grade w={rec.w} l={rec.l} />
+          <span className="muted">
+            {rank}.º en el {team.conf === "East" ? "Este" : "Oeste"} · dif. {((rec.pf - rec.pa) / Math.max(1, rec.w + rec.l)).toFixed(1)}
+          </span>
+        </div>
+      </section>
+
       <SeasonGuide />
 
-      <OwnerCard />
+      <Court game={game} teamId={me} onPick={(p) => go({ name: "player", id: p.id })} />
 
-      <section className="card team-hero">
-        <Logo abbrev={team.abbrev} size={64} />
-        <div className="grow">
-          <h2>{seasonLabel(game.league.season)}</h2>
-          <p className="big-number">{rec.w}-{rec.l}</p>
-          <p className="muted">{rank}.º en el {team.conf === "East" ? "Este" : "Oeste"} · dif. {((rec.pf - rec.pa) / Math.max(1, rec.w + rec.l)).toFixed(1)} por partido</p>
-        </div>
-        <button className="btn" onClick={() => go({ name: "league", tab: "tabla" })}>Ver tabla</button>
-      </section>
+      <OwnerCard />
 
       {upcoming.length > 0 && (
         <section className="card">
@@ -206,16 +212,18 @@ function SeasonGuide() {
   }
   return (
     <section className="card guide">
-      <h3>Qué hacer ahora</h3>
-      <ol className="timeline">
-        {STEPS.map((s, i) => (
-          <li key={s.label} className={i === step ? "now" : i < step ? "done" : ""}>
-            <span className="dot" />
-            <span>{s.label}</span>
-            <small>{s.when}</small>
-          </li>
+      <div className="row-between">
+        <h3>Qué hacer ahora</h3>
+        <small className="muted">Etapa {step + 1} de {STEPS.length}</small>
+      </div>
+      <div className="steps" role="img" aria-label={`Etapa ${step + 1} de ${STEPS.length}: ${STEPS[step]!.label}`}>
+        {STEPS.map((x, i) => (
+          <span key={x.label} className={i === step ? "now" : i < step ? "done" : ""} />
         ))}
-      </ol>
+      </div>
+      <p className="muted small">
+        {STEPS[step]!.label} · después: {STEPS[(step + 1) % STEPS.length]!.label} ({STEPS[(step + 1) % STEPS.length]!.when})
+      </p>
       <p>{tip}</p>
       <div className="button-grid">
         {actions.map((a) => (

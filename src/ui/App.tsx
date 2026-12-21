@@ -96,7 +96,10 @@ function GameShell({ saveId, game, onQuit }: { saveId: string; game: GameState; 
     window.scrollTo(0, 0);
   }, []);
   /** Cambia de pestaña sin agregar un paso al botón "volver". */
-  const replace = useCallback((s: Screen) => setStack((st) => [...st.slice(0, -1), s]), []);
+  const replace = useCallback((s: Screen) => {
+    setStack((st) => [...st.slice(0, -1), s]);
+    window.scrollTo(0, 0);
+  }, []);
   const back = () => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st));
 
   const sim = useCallback(
@@ -161,11 +164,11 @@ function GameShell({ saveId, game, onQuit }: { saveId: string; game: GameState; 
         {!game.owner?.fired && <SimBar running={running} onStop={() => (stopRef.current = true)} />}
 
         <nav className="bottomnav">
-          <NavButton label="Inicio" icon="🏠" active={screen.name === "panel"} onClick={() => go({ name: "panel" })} />
-          <NavButton label="Mi equipo" icon="👥" active={screen.name === "team"} onClick={() => go({ name: "team", tab: "plantilla" })} />
-          <NavButton label="Liga" icon="🏆" active={screen.name === "league"} onClick={() => go({ name: "league", tab: "tabla" })} />
-          <NavButton label="Mercado" icon="💼" badge={game.tradeOffers.filter((o) => o.status === "pending").length} active={screen.name === "market"} onClick={() => go({ name: "market", tab: "libres" })} />
-          <NavButton label="Mensajes" icon="✉" badge={unread} active={screen.name === "inbox"} onClick={() => go({ name: "inbox" })} />
+          <NavButton label="Mi equipo" icon="team" active={screen.name === "team"} onClick={() => go({ name: "team", tab: "plantilla" })} />
+          <NavButton label="Liga" icon="league" active={screen.name === "league"} onClick={() => go({ name: "league", tab: "tabla" })} />
+          <NavButton center label="Inicio" icon="home" active={screen.name === "panel"} onClick={() => go({ name: "panel" })} />
+          <NavButton label="Mercado" icon="market" badge={game.tradeOffers.filter((o) => o.status === "pending").length} active={screen.name === "market"} onClick={() => go({ name: "market", tab: "libres" })} />
+          <NavButton label="Mensajes" icon="inbox" badge={unread} active={screen.name === "inbox"} onClick={() => go({ name: "inbox" })} />
         </nav>
         {toastMsg && <div className="toast">{toastMsg}</div>}
       </div>
@@ -203,10 +206,20 @@ export function Tabs<T extends string>({ value, onChange, items, sticky = true }
   );
 }
 
-function NavButton(props: { label: string; icon: string; active: boolean; badge?: number; onClick: () => void }) {
+const ICONS = {
+  team: "M8 3 L10 3 C10.5 6 13.5 6 14 3 L16 3 C16 7 17 9 20 10 L19 21 H5 L4 10 C7 9 8 7 8 3 Z",
+  league: "M7 4 H17 V9 C17 13 15 15 12 15 C9 15 7 13 7 9 Z M7 6 H3 C3 10 5 11 7.5 11 M17 6 H21 C21 10 19 11 16.5 11 M12 15 V20 M8 20 H16",
+  home: "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 M12 3 V21 M3 12 H21 M5.8 5.8 C10 9 10 15 5.8 18.2 M18.2 5.8 C14 9 14 15 18.2 18.2",
+  market: "M4 8 H19 M15 4 L19 8 L15 12 M20 16 H5 M9 12 L5 16 L9 20",
+  inbox: "M3 5 H21 V19 H3 Z M3 6 L12 13 L21 6",
+};
+
+function NavButton(props: { label: string; icon: keyof typeof ICONS; center?: boolean; active: boolean; badge?: number; onClick: () => void }) {
   return (
-    <button className={`nav-btn${props.active ? " active" : ""}`} onClick={props.onClick}>
-      <span className="nav-icon">{props.icon}</span>
+    <button className={`nav-btn${props.center ? " center" : ""}${props.active ? " active" : ""}`} onClick={props.onClick}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+        <path d={ICONS[props.icon]} />
+      </svg>
       <span>{props.label}</span>
       {props.badge ? <span className="nav-badge">{props.badge}</span> : null}
     </button>
@@ -295,7 +308,7 @@ function SimBar({ running, onStop }: { running: { target: SimTarget; days: numbe
           <small className="muted">{draftBlocked ? "Elige tu jugador para seguir" : NEXT_HINT[game.phase]}</small>
         </div>
         <button className="btn" disabled={draftBlocked} onClick={() => sim("day")}>+1 día</button>
-        <button className="btn primary" disabled={draftBlocked} onClick={() => setOpen(true)}>▶ Simular…</button>
+        <button className="btn primary" disabled={draftBlocked} onClick={() => setOpen(true)}>Simular</button>
       </div>
     </>
   );
