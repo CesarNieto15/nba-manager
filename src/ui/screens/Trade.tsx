@@ -8,7 +8,7 @@ import { aiAccepts, proposeTrade, tradeGain, tradesOpen, validateTrade } from ".
 import { teamStrategy } from "../../engine/value.js";
 import { useGame } from "../App.js";
 import { Logo } from "../Logo.js";
-import { abbrev, age, money, ovrClass } from "../format.js";
+import { abbrev, age, money, ovrClass, rowTint } from "../format.js";
 
 const STRATEGY = { contender: "quiere ganar ya", middle: "en la pelea", rebuilding: "en reconstrucción" };
 
@@ -49,11 +49,12 @@ export function TradeBuilder(props: { partner?: number; give?: number[]; get?: n
         </div>
         <ul className="list compact">
           {players.map((p) => (
-            <li key={p.id} className={`player-row selectable${selected.includes(p.id) ? " selected" : ""}`} onClick={() => toggle(selected, setSel, p.id)}>
+            <li key={p.id} style={rowTint(game, teamId)} className={`player-row with-pos selectable${selected.includes(p.id) ? " selected" : ""}`} onClick={() => toggle(selected, setSel, p.id)}>
+              <span className="pos-block">{p.pos}</span>
               <span className={ovrClass(playerOvr(p))}>{show(playerOvr(p))}</span>
               <span className="player-main">
                 <strong>{p.name}</strong>
-                <small>{p.pos} · {age(game, p)} años · {money(salaryIn(p, game.league.season))}</small>
+                <small>{age(game, p)} años · {money(salaryIn(p, game.league.season))}</small>
               </span>
               <span>{selected.includes(p.id) ? "✔" : ""}</span>
             </li>

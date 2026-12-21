@@ -9,8 +9,10 @@ import { Tabs, useGame } from "../App.js";
 import { AwardBadges } from "./Legacy.js";
 import { careerTotals } from "../../engine/legacy.js";
 import type { Player, StatLine } from "../../engine/types.js";
+import { Jersey } from "../Court.js";
 import { Logo } from "../Logo.js";
-import { abbrev, age, money, ovrClass, pct, perGame, seasonLabel, team } from "../format.js";
+import { lastStats, Trio } from "./Roster.js";
+import { abbrev, age, money, pct, perGame, rowTint, seasonLabel, team } from "../format.js";
 
 const LABELS: [keyof Ratings, string][] = [
   ["three", "Triple"], ["mid", "Media distancia"], ["ft", "Tiro libre"], ["inside", "Cerca del aro"],
@@ -24,6 +26,7 @@ export function PlayerView({ id }: { id: number }) {
   const p = game.league.players.find((x) => x.id === id);
   if (!p) return <p>Jugador no encontrado.</p>;
   const ovr = playerOvr(p);
+  const last = lastStats(game, p);
   const mine = p.teamId === game.userTeamId;
   const isFa = p.teamId === null && !p.retired && p.prospect === undefined;
   const t = team(game, p.teamId);
@@ -32,18 +35,20 @@ export function PlayerView({ id }: { id: number }) {
 
   return (
     <div className="stack">
-      <section className="card player-hero" style={{ borderColor: t?.colors[0] }}>
-        <span className={`${ovrClass(ovr)} big`}>{show(ovr)}</span>
-        {t && <Logo abbrev={t.abbrev} size={44} />}
+      <section className="card player-hero" style={rowTint(game, p.teamId)}>
+        <Jersey colors={(t?.colors as [string, string] | undefined) ?? ["#3a4660", "#93a1ba"]} text={show(ovr)} size={104} />
         <div>
           <h2>{p.name}</h2>
           <p className="muted">
             {p.pos} · {age(game, p)} años · {p.heightCm} cm ({feet}'{inches}") · {p.exp} años en la NBA
           </p>
           <p>
+            {t && <><Logo abbrev={t.abbrev} size={22} />{" "}</>}
             {p.retired ? "Retirado" : p.prospect ? `Prospecto del draft ${p.prospect}` : t ? `${t.city} ${t.name}` : "Agente libre"}
             {p.injuryGames > 0 ? ` · 🩹 lesionado ${p.injuryGames} partidos` : ""}
           </p>
+          <Trio p={p} />
+          {last && <p className="muted small">Promedios {seasonLabel(last.season)}</p>}
           <p className="muted small">Potencial estimado: {show(p.hidden.pot)}{p.draft ? ` · Draft ${p.draft.season}, n.º ${p.draft.pick} (${abbrev(game, p.draft.teamId)})` : ""}</p>
         </div>
       </section>

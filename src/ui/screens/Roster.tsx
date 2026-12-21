@@ -4,10 +4,12 @@ import { rotationOrder } from "../../engine/gameSim.js";
 import { expiring, offerResign, resignAsk, declineTeamOption } from "../../engine/game.js";
 import { contractEnd, salaryIn } from "../../engine/cap.js";
 import { playerOvr } from "../../engine/ratings.js";
+import type { GameState } from "../../engine/state.js";
 import type { Player } from "../../engine/types.js";
 import { Tabs, useGame } from "../App.js";
+import { Court } from "../Court.js";
 import { Finances } from "./Finances.js";
-import { age, contractText, money, ovrClass, perGame, seasonLabel } from "../format.js";
+import { age, contractText, money, ovrClass, perGame, rowTint, seasonLabel } from "../format.js";
 
 export type TeamTab = "plantilla" | "rotacion" | "renovar" | "finanzas";
 
@@ -39,10 +41,10 @@ export function Roster({ tab, setTab }: { tab: TeamTab; setTab: (t: TeamTab) => 
 
 export function PlayerRow({ p, extra }: { p: Player; extra?: React.ReactNode }) {
   const { game, go } = useGame();
-  const s = p.stats[game.league.season];
   const ovr = playerOvr(p);
   return (
-    <li className="player-row" onClick={() => go({ name: "player", id: p.id })}>
+    <li className="player-row with-pos" style={rowTint(game, p.teamId)} onClick={() => go({ name: "player", id: p.id })}>
+      <span className="pos-block">{p.pos}</span>
       <span className={ovrClass(ovr)}>{show(ovr)}</span>
       <span className="player-main">
         <strong>
@@ -51,11 +53,32 @@ export function PlayerRow({ p, extra }: { p: Player; extra?: React.ReactNode }) 
           {p.contract?.twoWay ? <span className="tag">2W</span> : null}
         </strong>
         <small>
-          {p.pos} · {age(game, p)} años · POT {show(p.hidden.pot)} · {contractText(game, p)}
+          {age(game, p)} años · POT {show(p.hidden.pot)} · {contractText(game, p)}
         </small>
       </span>
-      <span className="player-side">{extra ?? (s ? `${perGame(s, "pts")} pts` : "")}</span>
+      <span className="player-side">{extra ?? <Trio p={p} />}</span>
     </li>
+  );
+}
+
+/** Última temporada con partidos jugados: la actual o, si aún no juega, la anterior. */
+export function lastStats(game: GameState, p: Player) {
+  const season = [game.league.season, game.league.season - 1].find((y) => (p.stats[y]?.gp ?? 0) > 0);
+  return season === undefined ? undefined : { season, s: p.stats[season]! };
+}
+
+/** Puntos, rebotes y asistencias por partido. */
+export function Trio({ p }: { p: Player }) {
+  const { game } = useGame();
+  const last = lastStats(game, p);
+  if (!last) return null;
+  const { s } = last;
+  return (
+    <span className="trio">
+      <span>{perGame(s, "pts")}<small>PTS</small></span>
+      <span>{((s.orb + s.drb) / s.gp).toFixed(1)}<small>REB</small></span>
+      <span>{perGame(s, "ast")}<small>AST</small></span>
+    </span>
   );
 }
 
@@ -65,6 +88,7 @@ function RosterTable() {
   const roster = game.league.players.filter((p) => p.teamId === game.userTeamId && !p.retired);
   const key = (p: Player) => (sort === "ovr" ? -playerOvr(p) : sort === "salario" ? -salaryIn(p, game.league.season) : game.league.season - p.born);
   roster.sort((a, b) => key(a) - key(b));
+  const preseason = !roster.some((p) => (p.stats[game.league.season]?.gp ?? 0) > 0);
   return (
     <>
       <div className="chips">
@@ -74,6 +98,7 @@ function RosterTable() {
           </button>
         ))}
       </div>
+      {preseason && <p className="muted small">Promedios de {seasonLabel(game.league.season - 1)}: esta temporada todavía no se juega.</p>}
       <ul className="list">
         {roster.map((p) => (
           <PlayerRow key={p.id} p={p} />
@@ -98,22 +123,41 @@ function Rotation() {
     team.rotation = ids;
     update();
   };
+  const [picked, setPicked] = useState<number | null>(null);
+  /** Primer toque elige, segundo toque intercambia los puestos. */
+  const tap = (id: number) => {
+    if (picked === null || picked === id) {
+      setPicked(picked === id ? null : id);
+      return;
+    }
+    const ids = order.map((p) => p.id);
+    const i = ids.indexOf(picked);
+    const j = ids.indexOf(id);
+    [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    team.rotation = ids;
+    setPicked(null);
+    update();
+  };
   const minutes = [34, 33, 32, 31, 30, 22, 20, 17, 12, 8, 1];
   return (
     <>
+      <Court game={game} teamId={team.id} selected={picked} onPick={(p) => tap(p.id)} />
+      <p className={picked === null ? "muted small" : "cta-text small"}>
+        {picked === null ? "Toca a un jugador y después a otro para cambiarlos de lugar." : `Toca a quién cambiar por ${order.find((p) => p.id === picked)?.name}.`}
+      </p>
       <p className="muted small">Los 5 primeros son titulares. Los minutos son aproximados; los lesionados se saltan automáticamente.</p>
       <ul className="list">
         {order.map((p, i) => (
-          <li key={p.id} className={`player-row${i === 5 ? " divider" : ""}`}>
-            <span className="rot-num">{i < 5 ? "T" : i + 1}</span>
+          <li key={p.id} className={`player-row with-pos selectable${picked === p.id ? " selected" : ""}${i === 5 ? " divider" : ""}`} onClick={() => tap(p.id)}>
+            <span className="pos-block">{p.pos}</span>
             <span className={ovrClass(playerOvr(p))}>{show(playerOvr(p))}</span>
             <span className="player-main">
               <strong>{p.name}{p.injuryGames > 0 ? <span className="tag danger">🩹</span> : null}</strong>
-              <small>{p.pos} · ~{minutes[i] ?? 0} min</small>
+              <small>{i < 5 ? "Titular" : `${i + 1}.º hombre`} · ~{minutes[i] ?? 0} min</small>
             </span>
-            <span className="row-actions">
-              <button className="icon-btn" onClick={() => move(i, -1)}>↑</button>
-              <button className="icon-btn" onClick={() => move(i, 1)}>↓</button>
+            <span className="row-actions" onClick={(e) => e.stopPropagation()}>
+              <button className="icon-btn" aria-label={`Subir a ${p.name}`} onClick={() => move(i, -1)}>↑</button>
+              <button className="icon-btn" aria-label={`Bajar a ${p.name}`} onClick={() => move(i, 1)}>↓</button>
             </span>
           </li>
         ))}

@@ -61,12 +61,12 @@ export function DraftScreen() {
         <h3>Prospectos disponibles ({available.length})</h3>
         <ul className="list">
           {available.slice(0, 60).map((p, i) => (
-            <li key={p.id} className="player-row">
-              <span className="rot-num">{i + 1}</span>
+            <li key={p.id} className="player-row with-pos">
+              <span className="pos-block">{p.pos}</span>
               <span className={ovrClass(playerOvr(p))}>{show(playerOvr(p))}</span>
               <span className="player-main" onClick={() => go({ name: "player", id: p.id })}>
-                <strong>{p.name}</strong>
-                <small>{p.pos} · {season - p.born} años · {p.heightCm} cm · POT {show(p.hidden.pot)}</small>
+                <strong>{i + 1}. {p.name}</strong>
+                <small>{season - p.born} años · {p.heightCm} cm · POT {show(p.hidden.pot)}</small>
               </span>
               {myTurn && (
                 <button

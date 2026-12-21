@@ -6,7 +6,7 @@ import { Tabs, useGame } from "../App.js";
 import { DraftScreen } from "./Draft.js";
 import { AwardsScreen, LegendsScreen, NewsScreen } from "./Legacy.js";
 import { Logo } from "../Logo.js";
-import { abbrev, date, seasonLabel, team } from "../format.js";
+import { abbrev, date, seasonLabel, shortName, team } from "../format.js";
 
 export type LeagueTab = "tabla" | "playoffs" | "resultados" | "lideres" | "noticias" | "premios" | "leyendas" | "draft" | "historial";
 
@@ -153,32 +153,49 @@ const CATEGORIES: [string, (s: StatLine) => number][] = [
 
 function Leaders() {
   const { game, go } = useGame();
+  const [cat, setCat] = useState(0);
   const season = game.league.season;
   const maxGp = Math.max(1, ...game.league.players.map((p) => p.stats[season]?.gp ?? 0));
   const qualified = game.league.players.filter((p) => (p.stats[season]?.gp ?? 0) >= maxGp * 0.6);
   if (!qualified.length) return <p className="muted">Todavía no hay estadísticas esta temporada.</p>;
+  const [label, f] = CATEGORIES[cat]!;
+  const top = qualified
+    .map((p) => ({ p, v: f(p.stats[season]!) / p.stats[season]!.gp }))
+    .sort((a, b) => b.v - a.v)
+    .slice(0, 15);
   return (
     <>
-      {CATEGORIES.map(([label, f]) => {
-        const top = qualified
-          .map((p) => ({ p, v: f(p.stats[season]!) / p.stats[season]!.gp }))
-          .sort((a, b) => b.v - a.v)
-          .slice(0, 5);
-        return (
-          <section key={label} className="card">
-            <h3>{label} por partido</h3>
-            <ul className="mini-list">
-              {top.map(({ p, v }, i) => (
-                <li key={p.id} onClick={() => go({ name: "player", id: p.id })} className={p.teamId === game.userTeamId ? "me" : ""}>
-                  <span>{i + 1}. {p.name}</span>
-                  <small className="muted">{abbrev(game, p.teamId)}</small>
-                  <strong>{v.toFixed(1)}</strong>
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+      <div className="chips">
+        {CATEGORIES.map(([name], i) => (
+          <button key={name} className={`chip${i === cat ? " active" : ""}`} onClick={() => setCat(i)}>{name}</button>
+        ))}
+      </div>
+      <section className="card">
+        <h3>{label} por partido</h3>
+        <div className="podium">
+          {[1, 0, 2].map((i) => {
+            const row = top[i];
+            if (!row) return <span key={i} />;
+            return (
+              <button key={i} className={`p${i + 1}`} onClick={() => go({ name: "player", id: row.p.id })}>
+                <Logo abbrev={abbrev(game, row.p.teamId)} size={i === 0 ? 52 : 40} />
+                <strong>{shortName(row.p.name)}</strong>
+                <small>{i + 1}.º</small>
+                <span className="step">{row.v.toFixed(1)}</span>
+              </button>
+            );
+          })}
+        </div>
+        <ul className="mini-list">
+          {top.slice(3).map(({ p, v }, i) => (
+            <li key={p.id} onClick={() => go({ name: "player", id: p.id })} className={p.teamId === game.userTeamId ? "me" : ""}>
+              <span className="grow">{i + 4}. {p.name}</span>
+              <small className="muted">{abbrev(game, p.teamId)}</small>
+              <strong>{v.toFixed(1)}</strong>
+            </li>
+          ))}
+        </ul>
+      </section>
     </>
   );
 }

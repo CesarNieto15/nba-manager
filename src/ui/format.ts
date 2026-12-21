@@ -56,3 +56,12 @@ export const ovrClass = (internal: number) => {
 /** Media tipo 2K de un jugador. */
 export const ovr2k = (p: Player) => show(playerOvr(p));
 export const pot2k = (p: Player) => show(p.hidden.pot);
+
+/** "Luka Dončić" -> "L. Dončić", para camisetas y filas angostas. */
+export const shortName = (name: string) => {
+  const [first, ...rest] = name.split(" ");
+  return rest.length ? `${first![0]}. ${rest.join(" ")}` : name;
+};
+
+/** Color principal del equipo del jugador como variable CSS para teñir su fila. */
+export const rowTint = (game: GameState, teamId: number | null) => ({ ["--row" as string]: team(game, teamId)?.colors[0] ?? "#3a4660" });
