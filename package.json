@@ -1,0 +1,27 @@
+{
+  "name": "nba-manager",
+  "version": "0.1.0",
+  "description": "Simulador de mánager NBA (uso privado)",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "sim:season": "tsx scripts/simSeason.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CesarNieto15/nba-manager.git"
+  },
+  "license": "UNLICENSED",
+  "bugs": {
+    "url": "https://github.com/CesarNieto15/nba-manager/issues"
+  },
+  "homepage": "https://github.com/CesarNieto15/nba-manager#readme",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module"
+}
