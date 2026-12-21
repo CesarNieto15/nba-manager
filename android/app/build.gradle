@@ -7,7 +7,7 @@ android {
         applicationId "cl.jean.nbamanager"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        versionCode (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -16,8 +16,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Firma fija: así cada APK nuevo se instala encima del anterior (misma firma).
+    signingConfigs {
+        fija {
+            storeFile file("nba-manager.keystore")
+            storePassword "nbamanager"
+            keyAlias "nbamanager"
+            keyPassword "nbamanager"
+        }
+    }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.fija
+        }
         release {
+            signingConfig signingConfigs.fija
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
