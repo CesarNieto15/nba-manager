@@ -42,6 +42,7 @@ export function generatePlayer(id: number, season: number, rng: Rng, opts: GenOp
     teamId: null,
     pos,
     born: season - age,
+    exp: Math.max(0, age - rng.int(19, 22)),
     heightCm,
     ratings,
     hidden: { pot, workEthic: rng.int(20, 95), injuryProne: rng.int(5, 80) },

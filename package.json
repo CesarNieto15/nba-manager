@@ -5,7 +5,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "sim:season": "tsx scripts/simSeason.ts"
+    "sim:season": "tsx scripts/simSeason.ts",
+    "sim:career": "tsx scripts/simCareer.ts"
   },
   "repository": {
     "type": "git",

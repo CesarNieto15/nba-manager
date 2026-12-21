@@ -70,6 +70,8 @@ export interface Player {
   teamId: number | null; // null = agente libre
   pos: Position;
   born: number; // año de nacimiento
+  /** Años de experiencia en la NBA (0 = novato). */
+  exp: number;
   heightCm: number;
   ratings: Ratings;
   hidden: Hidden;
@@ -80,6 +82,10 @@ export interface Player {
   injuryGames: number;
   retired?: boolean;
   draft?: { season: number; round: number; pick: number; teamId: number };
+  /** Año del draft al que se presenta (mientras es prospecto). */
+  prospect?: number;
+  /** Último equipo con el que tuvo contrato (para los derechos Bird al quedar libre). */
+  lastTeamId?: number;
 }
 
 export interface Team {

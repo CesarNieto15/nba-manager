@@ -67,7 +67,7 @@ export function buildSchedule(teams: Team[], rng: Rng): ScheduledGame[] {
   const lastPlayed = new Map<number, number>();
   while (pending.length > 0) {
     const busy = new Set<number>();
-    const maxToday = 8 + (day % 3 === 0 ? 3 : 0);
+    const maxToday = 6 + (day % 3 === 0 ? 3 : 0);
     // Prioriza a los equipos con más partidos pendientes y que no jugaron ayer.
     pending.sort((a, b) => priority(b) - priority(a));
     let count = 0;

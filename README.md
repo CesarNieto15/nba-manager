@@ -10,7 +10,13 @@ Diseño del juego: ver el documento "Diseño del juego: mánager NBA" del proyec
 - [x] Calendario de 82 partidos, play-in y playoffs
 - [x] Progresión, envejecimiento y retiros
 - [x] Datos reales 2026-27: 529 jugadores con plantillas, contratos y atributos calculados desde sus estadísticas
-- [ ] Fichajes, intercambios, límite salarial y draft
+- [x] Simulación por día, semana, mes, hasta un hito (fecha límite de cambios, fin de temporada regular, playoffs, draft, agencia libre) o temporada completa
+- [x] Límite salarial 2026-27: nómina, impuesto progresivo, primer y segundo apron, excepciones mid-level, mínimos y tope duro
+- [x] Agencia libre: ofertas del usuario y de la IA, los jugadores eligen según dinero, años y nivel del equipo
+- [x] Renovaciones con derechos Bird, opciones de jugador y de equipo
+- [x] Intercambios con reglas salariales: propones, la IA te manda ofertas y hace cambios entre sus equipos
+- [x] Draft con lotería real, selecciones futuras intercambiables y contratos de novato
+- [x] Bandeja de mensajes con fichajes, lesiones, ofertas y resultados
 - [ ] App y APK
 
 ## Uso
@@ -19,6 +25,7 @@ Diseño del juego: ver el documento "Diseño del juego: mánager NBA" del proyec
 npm install
 npm test                      # pruebas del motor
 npm run sim:season -- 3 42    # simula 3 temporadas de la liga real con semilla 42 e imprime promedios
+npm run sim:career -- 5 1     # juega 5 temporadas completas (draft, mercado, cambios) en piloto automático
 ```
 
 ## Actualizar los datos reales

@@ -22,7 +22,7 @@ function baseDelta(age: number): number {
 export function progressPlayer(p: Player, season: number, rng: Rng): number {
   const before = playerOvr(p);
   const age = season - p.born;
-  let delta = baseDelta(age);
+  let delta = baseDelta(age) - 1.1;
   // Los jóvenes con margen hasta su potencial crecen más; la ética de trabajo suma.
   if (age <= 26) delta += clamp((p.hidden.pot - before) / 10, -1, 2);
   delta += (p.hidden.workEthic - 57) / 40;
@@ -44,6 +44,9 @@ export function progressPlayer(p: Player, season: number, rng: Rng): number {
 /** ¿Se retira este jugador al terminar la temporada? */
 export function shouldRetire(p: Player, season: number, rng: Rng): boolean {
   const age = season - p.born;
+  const unsignedEarly = p.teamId === null && !p.prospect;
+  if (unsignedEarly && age >= 28 && rng.chance(0.35 + (50 - playerOvr(p)) * 0.04)) return true;
+  if (unsignedEarly && playerOvr(p) < 40 && rng.chance(0.5)) return true;
   if (age < 33) return false;
   const quality = playerOvr(p);
   const unsigned = p.teamId === null;

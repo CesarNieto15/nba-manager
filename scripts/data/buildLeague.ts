@@ -227,6 +227,7 @@ for (const x of all) {
     teamId: team ? team.id : null,
     pos: x.pos,
     born,
+    exp: x.p.exp && /^\d+$/.test(x.p.exp) ? Number(x.p.exp) : 0,
     heightCm: x.p.heightCm,
     ratings,
     hidden: { pot, workEthic: rng.int(30, 90), injuryProne: rng.int(10, 70) },

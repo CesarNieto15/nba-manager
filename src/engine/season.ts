@@ -141,7 +141,7 @@ export function simDay(league: League, state: SeasonState, rng: Rng): boolean {
     return true;
   }
   simPlayoffDay(league, state, rng);
-  state.day++;
+  state.day += 2; // en playoffs se juega día por medio
   return true;
 }
 
