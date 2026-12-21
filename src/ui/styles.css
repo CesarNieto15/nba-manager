@@ -146,3 +146,9 @@ p { margin: 4px 0; }
 .team-card { display: flex; gap: 10px; align-items: center; text-align: left; background: var(--card); border: 1px solid var(--line); border-left-width: 4px; border-radius: 12px; padding: 10px; }
 .team-card span:last-child { display: flex; flex-direction: column; }
 .team-card small { color: var(--muted); }
+
+.logo { object-fit: contain; flex-shrink: 0; vertical-align: middle; }
+.team-cell { display: inline-flex; align-items: center; gap: 6px; }
+.grow { flex: 1; }
+.team-hero { gap: 12px; }
+.topbar .logo { background: #fff; border-radius: 10px; padding: 3px; }

@@ -5,6 +5,7 @@ import { playerOvr } from "../../engine/ratings.js";
 import { capFor } from "../../engine/state.js";
 import type { Ratings } from "../../engine/types.js";
 import { useGame } from "../App.js";
+import { Logo } from "../Logo.js";
 import { abbrev, age, money, ovrClass, pct, perGame, seasonLabel, team } from "../format.js";
 
 const LABELS: [keyof Ratings, string][] = [
@@ -30,6 +31,7 @@ export function PlayerView({ id }: { id: number }) {
     <div className="stack">
       <section className="card player-hero" style={{ borderColor: t?.colors[0] }}>
         <span className={`${ovrClass(ovr)} big`}>{ovr}</span>
+        {t && <Logo abbrev={t.abbrev} size={44} />}
         <div>
           <h2>{p.name}</h2>
           <p className="muted">

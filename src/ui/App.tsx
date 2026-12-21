@@ -15,6 +15,7 @@ import { PlayerView } from "./screens/PlayerView.js";
 import { Roster } from "./screens/Roster.js";
 import { Settings } from "./screens/Settings.js";
 import { Start } from "./screens/Start.js";
+import { Logo } from "./Logo.js";
 import { TradeBuilder } from "./screens/Trade.js";
 
 export type Screen =
@@ -133,7 +134,7 @@ function GameShell({ saveId, game, onQuit }: { saveId: string; game: GameState; 
           {stack.length > 1 ? (
             <button className="icon-btn" onClick={back} aria-label="Volver">‹</button>
           ) : (
-            <span className="badge">{abbrev(game, game.userTeamId)}</span>
+            <Logo abbrev={abbrev(game, game.userTeamId)} size={38} />
           )}
           <div className="topbar-info">
             <strong>{userTeam.city} {userTeam.name}</strong>

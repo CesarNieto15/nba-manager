@@ -5,6 +5,7 @@ import type { GameState } from "../../engine/state.js";
 import type { League } from "../../engine/types.js";
 import { teamStrength } from "../../engine/value.js";
 import { date, seasonLabel } from "../format.js";
+import { Logo } from "../Logo.js";
 import { deleteSave, listSaves, loadGame, saveGame, type SaveMeta } from "../store.js";
 
 export function Start({ onOpen }: { onOpen: (id: string, game: GameState) => void }) {
@@ -58,7 +59,7 @@ export function Start({ onOpen }: { onOpen: (id: string, game: GameState) => voi
                 .sort((a, b) => b.s - a.s)
                 .map(({ t, s }) => (
                   <button key={t.id} className="team-card" style={{ borderColor: t.colors[0] }} onClick={() => void start(t.id)}>
-                    <span className="badge" style={{ background: t.colors[0], color: "#fff" }}>{t.abbrev}</span>
+                    <Logo abbrev={t.abbrev} size={40} />
                     <span>
                       <strong>{t.name}</strong>
                       <small>{t.city} · nivel {s.toFixed(1)}</small>

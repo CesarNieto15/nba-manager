@@ -6,6 +6,7 @@ import type { Trade } from "../../engine/state.js";
 import { aiAccepts, proposeTrade, tradeGain, tradesOpen, validateTrade } from "../../engine/trade.js";
 import { teamStrategy } from "../../engine/value.js";
 import { useGame } from "../App.js";
+import { Logo } from "../Logo.js";
 import { abbrev, age, money, ovrClass } from "../format.js";
 
 const STRATEGY = { contender: "quiere ganar ya", middle: "en la pelea", rebuilding: "en reconstrucción" };
@@ -42,7 +43,7 @@ export function TradeBuilder(props: { partner?: number; give?: number[]; get?: n
     return (
       <section className="card">
         <div className="row-between">
-          <h3>{teamId === game.userTeamId ? "Entregas" : `Recibes de ${abbrev(game, teamId)}`}</h3>
+          <h3 className="team-cell"><Logo abbrev={abbrev(game, teamId)} size={22} /> {teamId === game.userTeamId ? "Entregas" : `Recibes de ${abbrev(game, teamId)}`}</h3>
           <small>{money(total)}</small>
         </div>
         <ul className="list compact">

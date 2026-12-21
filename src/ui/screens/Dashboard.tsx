@@ -4,6 +4,7 @@ import { expiring } from "../../engine/game.js";
 import { standings } from "../../engine/season.js";
 import { capFor, teamPayroll } from "../../engine/state.js";
 import { useGame } from "../App.js";
+import { Logo } from "../Logo.js";
 import { abbrev, date, money, seasonLabel } from "../format.js";
 
 export function Dashboard() {
@@ -36,7 +37,8 @@ export function Dashboard() {
       ))}
 
       <section className="card team-hero">
-        <div>
+        <Logo abbrev={team.abbrev} size={64} />
+        <div className="grow">
           <h2>{seasonLabel(game.league.season)}</h2>
           <p className="big-number">{rec.w}-{rec.l}</p>
           <p className="muted">{rank}.º en el {team.conf === "East" ? "Este" : "Oeste"} · dif. {((rec.pf - rec.pa) / Math.max(1, rec.w + rec.l)).toFixed(1)} por partido</p>
@@ -51,7 +53,7 @@ export function Dashboard() {
             {upcoming.map((g, i) => (
               <li key={i}>
                 <span>{date(addDays(start, g.day))}</span>
-                <span>{g.home === me ? "vs" : "en"} {abbrev(game, g.home === me ? g.away : g.home)}</span>
+                <span className="team-cell">{g.home === me ? "vs" : "en"} <Logo abbrev={abbrev(game, g.home === me ? g.away : g.home)} size={20} /> {abbrev(game, g.home === me ? g.away : g.home)}</span>
               </li>
             ))}
           </ul>
@@ -69,7 +71,7 @@ export function Dashboard() {
               return (
                 <li key={i}>
                   <span className={mine > theirs ? "win" : "loss"}>{mine > theirs ? "G" : "P"}</span>
-                  <span>{home ? "vs" : "en"} {abbrev(game, home ? g.away : g.home)}</span>
+                  <span className="team-cell">{home ? "vs" : "en"} <Logo abbrev={abbrev(game, home ? g.away : g.home)} size={20} /> {abbrev(game, home ? g.away : g.home)}</span>
                   <span>{mine}-{theirs}{g.overtimes ? ` (${g.overtimes}OT)` : ""}{g.playoffs ? " · PO" : ""}</span>
                 </li>
               );

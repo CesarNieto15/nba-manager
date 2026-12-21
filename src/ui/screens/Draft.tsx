@@ -2,6 +2,7 @@ import { draftScore, prospects } from "../../engine/draft.js";
 import { userDraftPick } from "../../engine/game.js";
 import { playerOvr } from "../../engine/ratings.js";
 import { useGame } from "../App.js";
+import { Logo } from "../Logo.js";
 import { abbrev, ovrClass } from "../format.js";
 
 export function DraftScreen() {
@@ -46,7 +47,7 @@ export function DraftScreen() {
               return (
                 <li key={s.pick} className={s.ownerId === game.userTeamId ? "me" : ""}>
                   <span>{s.pick}.</span>
-                  <span>{abbrev(game, s.ownerId)}{s.ownerId !== s.originalTeamId ? ` (vía ${abbrev(game, s.originalTeamId)})` : ""}</span>
+                  <span className="team-cell"><Logo abbrev={abbrev(game, s.ownerId)} size={18} /> {abbrev(game, s.ownerId)}{s.ownerId !== s.originalTeamId ? ` (vía ${abbrev(game, s.originalTeamId)})` : ""}</span>
                   <span>{p ? `${p.name} (${playerOvr(p)})` : s === current ? "en el reloj" : ""}</span>
                 </li>
               );

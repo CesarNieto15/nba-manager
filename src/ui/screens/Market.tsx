@@ -5,6 +5,7 @@ import { describeSide, respondToOffer, tradesOpen } from "../../engine/trade.js"
 import type { Position } from "../../engine/types.js";
 import { useGame } from "../App.js";
 import { date, money, team } from "../format.js";
+import { Logo } from "../Logo.js";
 import { PlayerRow } from "./Roster.js";
 
 type Tab = "libres" | "ofertas";
@@ -71,7 +72,7 @@ function Offers() {
         return (
           <li key={o.id} className="card offer">
             <div className="row-between">
-              <strong>{t.city} {t.name}</strong>
+              <strong className="team-cell"><Logo abbrev={t.abbrev} size={24} /> {t.city} {t.name}</strong>
               <small className="muted">{date(o.date)} · {statusText[o.status]}</small>
             </div>
             <p><span className="muted">Recibes:</span> {describeSide(game, theirs)}</p>

@@ -3,6 +3,7 @@ import { addDays, keyDates } from "../../engine/calendar.js";
 import { standings } from "../../engine/season.js";
 import type { StatLine } from "../../engine/types.js";
 import { useGame } from "../App.js";
+import { Logo } from "../Logo.js";
 import { abbrev, date, seasonLabel, team } from "../format.js";
 
 type Tab = "tabla" | "playoffs" | "resultados" | "lideres" | "historial";
@@ -46,10 +47,10 @@ function Standings() {
                   return (
                     <tr key={r.teamId} className={`${r.teamId === game.userTeamId ? "me" : ""} ${i === 5 || i === 9 ? "cut" : ""}`}>
                       <td>{i + 1}</td>
-                      <td>{team(game, r.teamId)!.name}</td>
+                      <td><span className="team-cell"><Logo abbrev={abbrev(game, r.teamId)} size={20} /> {team(game, r.teamId)!.name}</span></td>
                       <td>{r.w}</td>
                       <td>{r.l}</td>
-                      <td>{r.w + r.l ? (r.w / (r.w + r.l)).toFixed(3).slice(1) : "-"}</td>
+                      <td>{r.w + r.l ? (r.l === 0 ? "1.000" : (r.w / (r.w + r.l)).toFixed(3).slice(1)) : "-"}</td>
                       <td>{gb === 0 ? "-" : gb.toFixed(1)}</td>
                       <td>{r.homeW}-{r.homeL}</td>
                     </tr>
@@ -96,14 +97,14 @@ function Playoffs() {
               {series.map((x, i) => (
                 <li key={i} className={x.high === game.userTeamId || x.low === game.userTeamId ? "me" : ""}>
                   <span>{x.conf === "Finals" ? "" : x.conf === "East" ? "Este" : "Oeste"}</span>
-                  <span>{abbrev(game, x.high)} {x.highWins} - {x.lowWins} {abbrev(game, x.low)}</span>
+                  <span className="team-cell"><Logo abbrev={abbrev(game, x.high)} size={20} /> {abbrev(game, x.high)} {x.highWins} - {x.lowWins} {abbrev(game, x.low)} <Logo abbrev={abbrev(game, x.low)} size={20} /></span>
                 </li>
               ))}
             </ul>
           </section>
         );
       })}
-      {s.champion && <p className="champion">🏆 Campeón: {team(game, s.champion)!.city} {team(game, s.champion)!.name}</p>}
+      {s.champion && <p className="champion"><Logo abbrev={abbrev(game, s.champion)} size={48} /><br />🏆 Campeón: {team(game, s.champion)!.city} {team(game, s.champion)!.name}</p>}
     </>
   );
 }
