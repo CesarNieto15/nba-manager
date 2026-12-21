@@ -98,6 +98,8 @@ export interface GameState {
   streaks?: Record<number, number>;
   awards?: SeasonAwards[];
   owner?: OwnerState;
+  /** OVR de los mejores jugadores al empezar la partida: referencia para que las medias no se inflen. */
+  talent?: number[];
 }
 
 /** RNG reproducible: cada llamada usa una semilla distinta derivada del estado. */

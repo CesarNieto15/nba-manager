@@ -21,7 +21,7 @@ export interface NewsItem {
   teamIds: number[];
 }
 
-const MAX_NEWS = 300;
+const MAX_NEWS = 500;
 
 export function addNews(game: GameState, kind: NewsKind, text: string, teamIds: number[] = []): void {
   game.news ??= [];

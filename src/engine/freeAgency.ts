@@ -86,7 +86,7 @@ export function makeOffer(game: GameState, teamId: number, playerId: number, fir
 function offerScore(game: GameState, p: Player, o: ContractOffer): number {
   const ask = askFor(game, p);
   const money = o.salaries[0]! / ask.salary;
-  const winning = (teamStrength(game.league, o.teamId) - 52) / 60;
+  const winning = (teamStrength(game.league, o.teamId) - 52) / 130;
   const yearsFit = 1 - Math.abs(o.salaries.length - ask.years) * 0.03;
   return money * yearsFit + winning;
 }
@@ -147,7 +147,10 @@ function aiOffers(game: GameState, rng: Rng): void {
     const pending = game.faOffers.filter((o) => o.teamId === t.id).length;
     if (pending >= 2) continue;
     const needs = pr.standardCount < ROSTER_MIN;
-    if (!needs && !rng.chance(0.35)) continue;
+    // Bajo la nómina mínima hay que gastar: ofrece todos los días y paga de más.
+    const cap = capFor(game);
+    const short = Math.max(0, cap.minPayroll - pr.total);
+    if (!needs && !short && !rng.chance(0.35)) continue;
     const strategy = teamStrategy(game.league, t.id);
     const roster = game.league.players.filter((p) => p.teamId === t.id && !p.retired);
     const ninth = roster.map(playerOvr).sort((a, b) => b - a)[8] ?? 40;
@@ -157,12 +160,12 @@ function aiOffers(game: GameState, rng: Rng): void {
       if (!needs && playerOvr(p) < ninth) continue;
       const ask = askFor(game, p, rng);
       const years = strategy === "rebuilding" && game.league.season - p.born > 29 ? 1 : ask.years;
-      const offerSalary = Math.round((ask.salary * rng.uniform(0.85, 1.05)) / 10_000) * 10_000;
+      const premium = short > 0 ? 1.1 + 0.25 * Math.min(1, short / (cap.cap * 0.3)) : 1;
+      const offerSalary = Math.min(maxSalaryFor(cap, p.exp), Math.round((ask.salary * premium * rng.uniform(0.85, 1.05)) / 10_000) * 10_000);
       const method = signingMethod(game, t.id, p, offerSalary, years);
       let salary = offerSalary;
       if (!method) {
         // Probar con la excepción o el mínimo.
-        const cap = capFor(game);
         const fallback = [cap.mleNonTax, cap.mleTax, minSalaryFor(cap, p.exp)].find((s) => s <= offerSalary && signingMethod(game, t.id, p, s, Math.min(years, 2)));
         if (!fallback) continue;
         salary = fallback;
@@ -197,7 +200,31 @@ export function fixAiRosters(game: GameState, rng: Rng): void {
       pr = teamPayroll(game, t.id);
     }
   }
+  reachMinimumPayroll(game);
   void rng;
+}
+
+/**
+ * Regla del 90% del tope: el equipo que no llega a la nómina mínima paga la diferencia a sus jugadores.
+ * Se suma al salario de esta temporada, repartida en proporción.
+ */
+function reachMinimumPayroll(game: GameState): void {
+  if (game.phase !== "preseason") return;
+  const cap = capFor(game);
+  const season = game.league.season;
+  for (const t of game.league.teams) {
+    if (t.id === game.userTeamId) continue;
+    const total = teamPayroll(game, t.id).total;
+    const short = cap.minPayroll - total;
+    if (short <= 0) continue;
+    const roster = game.league.players.filter((p) => p.teamId === t.id && !p.retired && p.contract && !p.contract.twoWay);
+    const base = roster.reduce((a, p) => a + salaryIn(p, season), 0);
+    if (base <= 0) continue;
+    for (const p of roster) {
+      const i = season - p.contract!.startSeason;
+      p.contract!.salaries[i] = Math.ceil(p.contract!.salaries[i]! + (short * salaryIn(p, season)) / base);
+    }
+  }
 }
 
 /** Cortar a un jugador: lo que le queda de contrato pasa a dinero muerto. */

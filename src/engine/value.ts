@@ -124,11 +124,23 @@ export function allStrengths(league: League): Map<number, number> {
   return strengths;
 }
 
+const rankCache = new WeakMap<Map<number, number>, Map<number, number>>();
+
+/** Puesto de cada equipo por fuerza (0 = el mejor). Se calcula una vez por cada cambio de plantillas. */
+export function strengthRanks(league: League): Map<number, number> {
+  const strengths = allStrengths(league);
+  let ranks = rankCache.get(strengths);
+  if (!ranks) {
+    const sorted = [...league.teams].sort((a, b) => strengths.get(b.id)! - strengths.get(a.id)!);
+    ranks = new Map(sorted.map((t, i) => [t.id, i]));
+    rankCache.set(strengths, ranks);
+  }
+  return ranks;
+}
+
 /** Plan del equipo según su fuerza relativa en la liga. */
 export function teamStrategy(league: League, teamId: number): Strategy {
-  const strengths = allStrengths(league);
-  const ranked = league.teams.map((t) => ({ id: t.id, s: strengths.get(t.id)! })).sort((a, b) => b.s - a.s);
-  const rank = ranked.findIndex((r) => r.id === teamId);
+  const rank = strengthRanks(league).get(teamId) ?? 15;
   if (rank < 10) return "contender";
   if (rank >= 20) return "rebuilding";
   return "middle";

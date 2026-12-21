@@ -7,7 +7,7 @@ import { show } from "./display.js";
 import { playerOvr } from "./ratings.js";
 import { capFor, millions, sendMessage, teamName, teamPayroll, type GameState, type Trade, type TradeOffer, type TradeSide } from "./state.js";
 import type { Player } from "./types.js";
-import { contractSurplus, playerValue, teamStrategy, teamStrength, type Strategy } from "./value.js";
+import { contractSurplus, playerValue, strengthRanks, teamStrategy, type Strategy } from "./value.js";
 
 /** ¿Se puede hacer intercambios en esta fecha? */
 export function tradesOpen(game: GameState): boolean {
@@ -75,10 +75,11 @@ export function validateTrade(game: GameState, trade: Trade): string[] {
   return errors;
 }
 
-/** Puesto de draft esperado de un equipo (1 = peor equipo). */
-function projectedSlot(game: GameState, teamId: number): number {
-  const ranked = game.league.teams.map((t) => ({ id: t.id, s: teamStrength(game.league, t.id) })).sort((x, y) => x.s - y.s);
-  return ranked.findIndex((r) => r.id === teamId) + 1;
+/** Valor de una selección para un equipo con ese plan, según dónde se espera que caiga. */
+function pickWorth(game: GameState, pick: DraftPick, strategy: Strategy, ranks: Map<number, number>): number {
+  const slot = game.league.teams.length - (ranks.get(pick.originalTeamId) ?? 0); // 1 = peor equipo
+  const factor = strategy === "rebuilding" ? 1.4 : strategy === "contender" ? 0.7 : 1;
+  return pickValue(pick, game.league.season, slot) * factor;
 }
 
 function assetValue(game: GameState, teamId: number, strategy: Strategy, side: TradeSide): number {
@@ -91,10 +92,9 @@ function assetValue(game: GameState, teamId: number, strategy: Strategy, side: T
     const moneyWeight = strategy === "contender" ? 0.6 : strategy === "rebuilding" ? 1.3 : 1;
     v += Math.max(0, playerValue(p, season, strategy) - 1.5) + (contractSurplus(p, cap, season) / (cap.cap * 0.06)) * moneyWeight;
   }
-  for (const id of side.pickIds) {
-    const pick = pickById(game, id)!;
-    const factor = strategy === "rebuilding" ? 1.4 : strategy === "contender" ? 0.7 : 1;
-    v += pickValue(pick, season, projectedSlot(game, pick.originalTeamId)) * factor;
+  if (side.pickIds.length) {
+    const ranks = strengthRanks(game.league);
+    for (const id of side.pickIds) v += pickWorth(game, pickById(game, id)!, strategy, ranks);
   }
   return v;
 }
@@ -109,10 +109,12 @@ export function tradeGain(game: GameState, teamId: number, trade: Trade): number
 
 /** ¿La IA de `teamId` acepta? Pide ganar un poco para no regalar jugadores. */
 export function aiAccepts(game: GameState, teamId: number, trade: Trade): boolean {
+  return tradeGain(game, teamId, trade) > acceptThreshold(game, teamId, trade);
+}
+
+function acceptThreshold(game: GameState, teamId: number, trade: Trade): number {
   const mine = trade.sides.find((s) => s.teamId === teamId)!;
-  const strategy = teamStrategy(game.league, teamId);
-  const giving = assetValue(game, teamId, strategy, mine);
-  return tradeGain(game, teamId, trade) > Math.max(0.5, giving * 0.05);
+  return Math.max(0.5, assetValue(game, teamId, teamStrategy(game.league, teamId), mine) * 0.05);
 }
 
 export function executeTrade(game: GameState, trade: Trade): void {
@@ -126,8 +128,8 @@ export function executeTrade(game: GameState, trade: Trade): void {
   }
   for (const t of game.league.teams) if (t.rotation) t.rotation = t.rotation.filter((id) => playerById(game, id)?.teamId === t.id);
   const moved = [...a.playerIds, ...b.playerIds].map((id) => playerById(game, id)!);
-  if (moved.some((p) => playerOvr(p) >= 52)) {
-    addNews(game, "trade", `Cambio: ${teamName(game, a.teamId)} recibe ${describeSide(game, b)}; ${teamName(game, b.teamId)} recibe ${describeSide(game, a)}.`, [a.teamId, b.teamId]);
+  if (moved.some((p) => playerOvr(p) >= 44)) {
+    addNews(game, "trade", `Cambio: ${teamName(game, a.teamId)} recibe ${describeSide(game, b) || "alivio salarial"}; ${teamName(game, b.teamId)} recibe ${describeSide(game, a) || "alivio salarial"}.`, [a.teamId, b.teamId]);
   }
 }
 
@@ -165,6 +167,28 @@ function tradeableAssets(game: GameState, teamId: number) {
   return { players, picks };
 }
 
+/** Tope de selecciones que la IA pone en una oferta, y cuántas pueden ser de primera ronda. */
+const MAX_PICKS_OFFERED = 3;
+const MAX_FIRSTS_OFFERED = 2;
+
+/** Agrega selecciones del lado 0 hasta que `receiver` acepte, gastando lo menos posible. */
+function sweeten(game: GameState, trade: Trade, receiver: number, picks: DraftPick[], maxPicks: number): void {
+  const strategy = teamStrategy(game.league, receiver);
+  if (aiAccepts(game, receiver, trade)) return;
+  const ranks = strengthRanks(game.league);
+  const left = picks.map((pick) => ({ pick, v: pickWorth(game, pick, strategy, ranks) })).sort((x, y) => x.v - y.v);
+  let firsts = 0;
+  while (trade.sides[0].pickIds.length < maxPicks && !aiAccepts(game, receiver, trade)) {
+    const missing = acceptThreshold(game, receiver, trade) - tradeGain(game, receiver, trade);
+    const usable = left.filter((x) => x.pick.round === 2 || firsts < MAX_FIRSTS_OFFERED);
+    const chosen = usable.find((x) => x.v > missing) ?? usable[usable.length - 1];
+    if (!chosen) return;
+    left.splice(left.indexOf(chosen), 1);
+    if (chosen.pick.round === 1) firsts++;
+    trade.sides[0].pickIds.push(pickId(chosen.pick));
+  }
+}
+
 /**
  * Arma una oferta del equipo `buyer` por el jugador `target` del equipo `seller`:
  * agrega jugadores y selecciones hasta que al vendedor le convenga, sin que el comprador pierda.
@@ -177,7 +201,6 @@ export function buildOffer(game: GameState, buyer: number, seller: number, targe
   const candidates = players
     .filter((p) => playerOvr(p) < playerOvr(target) + 3)
     .sort((x, y) => playerValue(x, season, buyerStrategy) - playerValue(y, season, buyerStrategy));
-  const pickOrder: DraftPick[] = rng.shuffle([...picks]).sort((x, y) => y.season - x.season || y.round - x.round);
 
   const trade: Trade = {
     sides: [
@@ -196,13 +219,9 @@ export function buildOffer(game: GameState, buyer: number, seller: number, targe
     outSal += capHit(game, p);
     if (trade.sides[0].playerIds.length >= 4) break;
   }
-  // Endulzar con selecciones o jugadores jóvenes hasta que el vendedor acepte.
-  for (let i = 0; i < 6 && !aiAccepts(game, seller, trade); i++) {
-    const pick = pickOrder.shift();
-    if (pick) trade.sides[0].pickIds.push(pickId(pick));
-    else if (pool.length > 0) trade.sides[0].playerIds.push(pool.pop()!.id);
-    else break;
-  }
+  // Endulzar con lo justo: la selección más barata que cierre el trato, o la mejor si ninguna alcanza.
+  sweeten(game, trade, seller, picks, MAX_PICKS_OFFERED);
+  while (!aiAccepts(game, seller, trade) && pool.length > 0 && trade.sides[0].playerIds.length < 4) trade.sides[0].playerIds.push(pool.pop()!.id);
   if (!aiAccepts(game, seller, trade)) return null;
   if (tradeGain(game, buyer, trade) < -0.5) return null;
   if (validateTrade(game, trade).length > 0) return null;
@@ -260,22 +279,36 @@ export function respondToOffer(game: GameState, offerId: number, accept: boolean
   return { ok: true, message: "¡Intercambio realizado!" };
 }
 
-/** Intercambio entre dos equipos de la IA: un aspirante compra un veterano a uno en reconstrucción. */
+/** Busca un intercambio entre equipos de la IA: refuerzos, cambios de rotación o alivio de nómina. */
 export function maybeAiAiTrade(game: GameState, rng: Rng): boolean {
   if (!tradesOpen(game)) return false;
-  const ai = game.league.teams.filter((t) => t.id !== game.userTeamId);
-  const contenders = ai.filter((t) => teamStrategy(game.league, t.id) !== "rebuilding");
-  const sellers = ai.filter((t) => teamStrategy(game.league, t.id) !== "contender");
-  if (!contenders.length || !sellers.length) return false;
-  const buyer = rng.pick(contenders).id;
-  const seller = rng.pick(sellers).id;
+  for (let attempt = 0; attempt < 16; attempt++) {
+    const done = rng.chance(0.3) ? salaryDump(game, rng) : reinforcement(game, rng);
+    if (done) return true;
+  }
+  return false;
+}
+
+const aiTeams = (game: GameState) => game.league.teams.filter((t) => t.id !== game.userTeamId).map((t) => t.id);
+
+/** Un equipo que no está en reconstrucción compra un jugador de rotación o una figura. */
+function reinforcement(game: GameState, rng: Rng): boolean {
+  const ai = aiTeams(game);
+  const buyers = ai.filter((id) => teamStrategy(game.league, id) !== "rebuilding");
+  const sellers = ai.filter((id) => teamStrategy(game.league, id) !== "contender");
+  if (!buyers.length || !sellers.length) return false;
+  // Compran sobre todo los del medio: si los mejores se reforzaran siempre, la liga se partiría en dos.
+  const middle = buyers.filter((id) => teamStrategy(game.league, id) === "middle");
+  const buyer = rng.pick(middle.length && rng.chance(0.7) ? middle : buyers);
+  const seller = rng.pick(sellers);
   if (buyer === seller) return false;
   const season = game.league.season;
-  const vets = game.league.players
-    .filter((p) => p.teamId === seller && !p.retired && !p.contract?.twoWay && season - p.born >= 26 && playerOvr(p) >= 52)
-    .sort((x, y) => playerOvr(y) - playerOvr(x));
-  if (!vets.length) return false;
-  const target = rng.pick(vets.slice(0, 3));
+  const targets = game.league.players
+    .filter((p) => p.teamId === seller && !p.retired && !p.contract?.twoWay && season - p.born >= 25 && playerOvr(p) >= 44)
+    .sort((x, y) => playerOvr(y) - playerOvr(x))
+    .slice(0, 8);
+  if (!targets.length) return false;
+  const target = rng.pick(targets);
   const trade = buildOffer(game, buyer, seller, target, rng);
   if (!trade || tradeGain(game, buyer, trade) <= 0) return false;
   executeTrade(game, trade);
@@ -283,5 +316,28 @@ export function maybeAiAiTrade(game: GameState, rng: Rng): boolean {
     const theirs = trade.sides.find((s) => s.teamId === buyer)!;
     sendMessage(game, "trade", `${target.name} cambia de equipo`, `${teamName(game, seller)} envía a ${target.name} a ${teamName(game, buyer)} por ${describeSide(game, theirs)}.`);
   }
+  return true;
+}
+
+/** Un equipo sobre el impuesto suelta un contrato caro, con selecciones, a uno con espacio salarial. */
+function salaryDump(game: GameState, rng: Rng): boolean {
+  const cap = capFor(game);
+  const payrolls = aiTeams(game).map((id) => ({ id, total: teamPayroll(game, id).total }));
+  const over = payrolls.filter((t) => t.total > cap.tax);
+  if (!over.length) return false;
+  const from = rng.pick(over).id;
+  const season = game.league.season;
+  const { players, picks } = tradeableAssets(game, from);
+  const bad = players.filter((p) => capHit(game, p) > cap.cap * 0.03 && contractSurplus(p, cap, season) < 0);
+  if (!bad.length) return false;
+  const target = rng.pick(bad);
+  const takers = payrolls.filter((t) => t.id !== from && t.total + capHit(game, target) <= cap.cap);
+  if (!takers.length) return false;
+  const to = takers.sort((a, b) => a.total - b.total)[0]!.id;
+  const trade: Trade = { sides: [{ teamId: from, playerIds: [target.id], pickIds: [] }, { teamId: to, playerIds: [], pickIds: [] }] };
+  sweeten(game, trade, to, picks, 2);
+  // El alivio de impuesto vale algo: se tolera perder un poco de valor.
+  if (!aiAccepts(game, to, trade) || tradeGain(game, from, trade) < -2 || validateTrade(game, trade).length > 0) return false;
+  executeTrade(game, trade);
   return true;
 }

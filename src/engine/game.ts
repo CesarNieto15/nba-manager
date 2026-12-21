@@ -1,9 +1,9 @@
-import { addDays, addMonth, keyDates } from "./calendar.js";
+import { addDays, addMonth, daysBetween, keyDates } from "./calendar.js";
 import { CAP_2027, contractEnd, growCap, minSalaryFor, ROSTER_MAX, ROSTER_MIN, salaryIn } from "./cap.js";
 import { bestAvailable, buildDraftOrder, generateDraftClass, initialPicks, prospects, signDraftee } from "./draft.js";
 import { askFor, fixAiRosters, freeAgencyDay, freeAgents, releasePlayer, sign } from "./freeAgency.js";
 import { addNews, evaluateOwner, finalsAwards, inductHallOfFame, newOwner, ownerGoalFor, regularSeasonAwards, trackStreaks, updatePeaks } from "./legacy.js";
-import { endOfSeason } from "./progression.js";
+import { balanceTalent, endOfSeason, talentCurve } from "./progression.js";
 import { clamp } from "./random.js";
 import { playerOvr } from "./ratings.js";
 import { newSeason, simDay, standings } from "./season.js";
@@ -48,6 +48,7 @@ export function newGame(league: League, userTeamId: number, seed: number): GameS
     news: [],
     streaks: {},
     awards: [],
+    talent: talentCurve(league),
   };
   if (!game.caps[league.season]) game.caps[league.season] = capFor(game, league.season);
   generateDraftClass(league, league.season, rngFor(game));
@@ -106,7 +107,9 @@ function seasonDay(game: GameState): StopReason | null {
   if (game.season.phase === "regular" || before === "regular") {
     if (teamsBelowMinimum(game)) fixAiRosters(game, rng);
     freeAgencyDay(game, rng);
-    stop = marketActivity(game, rng, 0.035, 0.02);
+    // La actividad sube en las últimas dos semanas antes de la fecha límite.
+    const rush = daysBetween(game.date, keyDates(game.league.season).tradeDeadline) <= 14;
+    stop = marketActivity(game, rng, 0.035, rush ? 0.9 : 0.12);
   }
   expireOffers(game);
 
@@ -284,7 +287,7 @@ function aiResign(game: GameState): void {
       if (p.contract?.twoWay) continue;
       const ask = resignAsk(game, p);
       const payrollNext = teamPayroll(game, t.id, next).total;
-      const limit = strategy === "contender" ? cap.apron2 : cap.tax;
+      const limit = strategy === "contender" ? cap.apron1 : cap.tax;
       const wanted = playerOvr(p) >= tenth || playerValue(p, game.league.season, strategy) > 4;
       if (wanted && payrollNext + ask.salary <= limit && rng.chance(0.8)) {
         p.contract = { salaries: [...p.contract!.salaries, ...buildSalaries(ask.salary, ask.years, true)], startSeason: p.contract!.startSeason };
@@ -333,8 +336,10 @@ function startLeagueYear(game: GameState): StopReason {
   if (leaving.length) sendMessage(game, "contract", "Contratos vencidos", `Quedan libres: ${leaving.join(", ")}. Aún puedes ofrecerles contrato con derechos Bird.`);
 
   // Progresión, retiros y nuevo año.
+  game.talent ??= talentCurve(game.league);
   const notable = game.league.players.filter((p) => !p.retired && playerOvr(p) >= 60).map((p) => p.id);
   const { retired } = endOfSeason(game.league, rng);
+  if (game.talent) balanceTalent(game.league, game.talent);
   const famous = retired.filter((p) => notable.includes(p.id)).map((p) => p.name);
   if (famous.length) {
     sendMessage(game, "info", "Retiros", `Se retiran: ${famous.join(", ")}.`);
@@ -375,7 +380,7 @@ function offseasonMarketDay(game: GameState): StopReason | null {
   const rng = rngFor(game);
   game.date = addDays(game.date, 1);
   freeAgencyDay(game, rng);
-  const stop = marketActivity(game, rng, 0.02, 0.025);
+  const stop = marketActivity(game, rng, 0.02, 0.2);
   expireOffers(game);
   const dates = keyDates(game.league.season);
   if (game.phase === "freeAgency" && game.date >= dates.trainingCamp) {

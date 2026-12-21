@@ -26,7 +26,7 @@ export const SIM = {
   recoverPerSecond: 0.0009,
   injuryPer48: 0.0045,
   /** Ventaja en % de acierto por cada punto de OVR promedio en cancha sobre el rival. */
-  ovrEdge: 0.0075,
+  ovrEdge: 0.003,
   orbExponent: 1,
 };
 

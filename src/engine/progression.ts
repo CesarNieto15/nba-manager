@@ -71,3 +71,35 @@ export function endOfSeason(league: League, rng: Rng): { retired: Player[] } {
   league.season++;
   return { retired };
 }
+
+/** Cuántos jugadores (los mejores de la liga) se usan para medir el nivel general. */
+const TALENT_POOL = 400;
+const ranked = (league: League) =>
+  league.players.filter((p) => !p.retired && p.prospect === undefined).sort((a, b) => playerOvr(b) - playerOvr(a)).slice(0, TALENT_POOL);
+
+/** OVR del 1.º, 2.º, 3.º... mejor jugador de la liga. */
+export const talentCurve = (league: League): number[] => ranked(league).map(playerOvr);
+
+/** Promedio de la curva alrededor de un puesto, para no copiar rarezas de un solo jugador. */
+function around(curve: number[], i: number): number {
+  const w = Math.max(3, Math.round(i * 0.25));
+  const part = curve.slice(Math.max(0, i - w), i + w + 1);
+  return part.reduce((a, b) => a + b, 0) / Math.max(1, part.length);
+}
+
+/**
+ * Acerca el reparto de medias al del inicio de la partida, puesto por puesto y sin cambiar el orden
+ * de forma notoria: así una media de 90 significa lo mismo en 2027 que en 2040.
+ */
+export function balanceTalent(league: League, base: number[]): void {
+  const players = ranked(league);
+  const now = players.map(playerOvr);
+  players.forEach((p, i) => {
+    if (i >= base.length) return;
+    // El OVR estira los atributos por 1,4 (ver ratings.ts).
+    const shift = Math.round((clamp(around(base, i) - around(now, i), -4, 4) * 0.8) / 1.4);
+    if (!shift) return;
+    for (const k of RATING_KEYS) if (k !== "ft") p.ratings[k] = clamp(p.ratings[k] + shift, 5, 99);
+    p.hidden.pot = Math.max(playerOvr(p), p.hidden.pot + Math.min(0, shift));
+  });
+}
