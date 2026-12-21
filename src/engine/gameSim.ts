@@ -6,25 +6,28 @@ import { emptyStatLine, type Player, type StatLine, type Team } from "./types.js
 export const SIM = {
   quarterSeconds: 720,
   overtimeSeconds: 300,
-  possessionSeconds: 14.8,
+  possessionSeconds: 14.5,
   possessionSd: 4.5,
-  baseTov: 0.13,
-  stealShareOfTov: 0.6,
-  base3: 0.325,
-  baseMid: 0.41,
-  baseRim: 0.6,
+  baseTov: 0.145,
+  stealShareOfTov: 0.62,
+  base3: 0.333,
+  baseMid: 0.42,
+  baseRim: 0.62,
   blockRate: 0.14,
   midBlockRate: 0.03,
-  teamReboundShare: 0.1,
+  teamReboundShare: 0.15,
   shootingFoul: { three: 0.015, mid: 0.06, rim: 0.165 },
-  bonusFoulPerPossession: 0.045,
-  plainFoulPerPossession: 0.06,
+  bonusFoulPerPossession: 0.05,
+  plainFoulPerPossession: 0.075,
   baseOrb: 0.24,
   homeBoost: 0.009,
   assistRate: { three: 0.82, mid: 0.5, rim: 0.55 },
   drainPerSecond: 0.00036,
   recoverPerSecond: 0.0009,
   injuryPer48: 0.0045,
+  /** Ventaja en % de acierto por cada punto de OVR promedio en cancha sobre el rival. */
+  ovrEdge: 0.0075,
+  orbExponent: 1,
 };
 
 /** Minutos objetivo por lugar en la rotación (suma 240). */
@@ -54,6 +57,7 @@ type ShotType = "three" | "mid" | "rim";
 
 class Side {
   readonly comp: Composites[];
+  readonly ovr: number[];
   readonly stats: StatLine[];
   readonly energy: number[];
   readonly seconds: number[];
@@ -65,6 +69,7 @@ class Side {
 
   constructor(readonly team: Team, readonly players: Player[], readonly isHome: boolean) {
     this.comp = players.map(composites);
+    this.ovr = players.map(playerOvr);
     this.stats = players.map(() => emptyStatLine());
     this.energy = players.map(() => 1);
     this.seconds = players.map(() => 0);
@@ -80,6 +85,13 @@ class Side {
   avg(key: keyof Composites): number {
     let s = 0;
     for (const i of this.onCourt) s += this.comp[i]![key] * this.perf(i);
+    return s / this.onCourt.length;
+  }
+
+  /** OVR promedio de los 5 en cancha, afectado por el cansancio. */
+  avgOvr(): number {
+    let s = 0;
+    for (const i of this.onCourt) s += this.ovr[i]! * this.perf(i);
     return s / this.onCourt.length;
   }
 
@@ -226,7 +238,7 @@ function score(off: Side, def: Side, pts: number): void {
 function freeThrows(off: Side, def: Side, shooter: number, n: number, rng: Rng): boolean {
   const s = off.stats[shooter]!;
   let lastMade = true;
-  const pct = clamp(0.77 + (off.comp[shooter]!.freeThrow - 0.5) * 0.6, 0.4, 0.95);
+  const pct = clamp(0.78 + (off.comp[shooter]!.freeThrow - 0.5) * 0.6, 0.4, 0.95);
   for (let k = 0; k < n; k++) {
     s.fta++;
     lastMade = rng.chance(pct);
@@ -284,6 +296,7 @@ function shotLoop(off: Side, def: Side, rng: Rng, putbacks: number): void {
     if (type === "three") prob = SIM.base3 + (c.shoot3 - 0.5) * 0.42 - (def.avg("perimeterD") - 0.5) * 0.14;
     else if (type === "mid") prob = SIM.baseMid + (c.shootMid - 0.5) * 0.38 - (def.avg("perimeterD") - 0.5) * 0.12;
     else prob = SIM.baseRim + (c.finish - 0.5) * 0.42 - (def.avg("interiorD") - 0.5) * 0.18;
+    prob += (off.avgOvr() - def.avgOvr()) * SIM.ovrEdge;
     prob = clamp((prob + homeAdj) * (0.92 + 0.08 * perf), 0.12, 0.85);
 
     const s = off.stats[shooter]!;
@@ -349,7 +362,7 @@ function maybeAssist(off: Side, shooter: number, type: ShotType, rng: Rng): void
 function rebound(off: Side, def: Side, rng: Rng, afterFreeThrow: boolean): boolean {
   const offReb = off.avg("rebounding");
   const defReb = def.avg("rebounding");
-  let orb = SIM.baseOrb * Math.pow(offReb / Math.max(defReb, 0.05), 1.5);
+  let orb = SIM.baseOrb * Math.pow(offReb / Math.max(defReb, 0.05), SIM.orbExponent);
   if (afterFreeThrow) orb *= 0.55;
   const offensive = rng.chance(clamp(orb, 0.08, 0.45));
   if (rng.chance(SIM.teamReboundShare)) return offensive; // rebote de equipo

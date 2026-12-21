@@ -1,17 +1,24 @@
 /**
- * Simula temporadas completas con una liga de prueba e imprime promedios por equipo y partido,
- * para comparar con la NBA real. Uso: npm run sim:season -- [temporadas] [semilla]
+ * Simula temporadas completas e imprime promedios por equipo y partido, para comparar con la NBA real.
+ * Uso: npm run sim:season -- [temporadas] [semilla] [--prueba]
+ * Por defecto usa la liga real 2026-27; con --prueba usa jugadores inventados.
  */
+import { readFileSync } from "node:fs";
 import { NBA_TEAMS } from "../src/data/teams.js";
+import type { League } from "../src/engine/types.js";
 import { generateRandomLeague } from "../src/engine/playerGen.js";
 import { endOfSeason } from "../src/engine/progression.js";
 import { Rng } from "../src/engine/random.js";
 import { leagueTotals, newSeason, simToEnd, standings } from "../src/engine/season.js";
 import { playerOvr } from "../src/engine/ratings.js";
 
-const seasons = Number(process.argv[2] ?? 1);
-const seed = Number(process.argv[3] ?? 42);
-const league = generateRandomLeague(NBA_TEAMS, 2027, seed);
+const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const seasons = Number(args[0] ?? 1);
+const seed = Number(args[1] ?? 42);
+const useTest = process.argv.includes("--prueba");
+const league: League = useTest
+  ? generateRandomLeague(NBA_TEAMS, 2027, seed)
+  : JSON.parse(readFileSync(new URL("../src/data/league-2027.json", import.meta.url), "utf-8"));
 const rng = new Rng(seed + 1);
 
 for (let s = 0; s < seasons; s++) {

@@ -7,9 +7,9 @@ const SKILL_IQ: (keyof Ratings)[] = ["iq", "pass", "ft", "three", "mid"];
 
 /** Cambio medio de atributos por edad (en puntos de atributo). */
 function baseDelta(age: number): number {
-  if (age <= 20) return 3.5;
-  if (age <= 22) return 2.4;
-  if (age <= 24) return 1.3;
+  if (age <= 20) return 2.8;
+  if (age <= 22) return 1.8;
+  if (age <= 24) return 0.9;
   if (age <= 26) return 0.4;
   if (age <= 28) return -0.4;
   if (age <= 30) return -1;

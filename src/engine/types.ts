@@ -39,6 +39,8 @@ export interface Contract {
   startSeason: number;
   option?: "player" | "team";
   rookie?: boolean;
+  /** Contrato two-way: no cuenta para el límite salarial. */
+  twoWay?: boolean;
 }
 
 export interface StatLine {
