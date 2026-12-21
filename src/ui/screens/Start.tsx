@@ -2,6 +2,7 @@ import { show } from "../../engine/display.js";
 import { useEffect, useState } from "react";
 import leagueData from "../../data/league-2027.json";
 import { newGame } from "../../engine/game.js";
+import { migrateGame } from "../../engine/migrate.js";
 import type { GameState } from "../../engine/state.js";
 import type { League } from "../../engine/types.js";
 import { teamStrength } from "../../engine/value.js";
@@ -36,7 +37,15 @@ export function Start({ onOpen }: { onOpen: (id: string, game: GameState) => voi
   };
 
   const importFile = async (file: File) => {
-    const game = JSON.parse(await file.text()) as GameState;
+    let game: GameState;
+    try {
+      game = JSON.parse(await file.text()) as GameState;
+      if (!game?.league?.teams || game.userTeamId == null) throw new Error("formato");
+      migrateGame(game);
+    } catch {
+      alert("Ese archivo no es una partida de NBA Manager.");
+      return;
+    }
     const id = `${Date.now()}`;
     await saveGame(id, game);
     onOpen(id, game);
@@ -109,7 +118,7 @@ export function Start({ onOpen }: { onOpen: (id: string, game: GameState) => voi
       )}
       <label className="btn ghost">
         Importar partida (.json)
-        <input type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && void importFile(e.target.files[0])} />
+        <input type="file" accept=".json,application/json,text/plain,application/octet-stream" hidden onChange={(e) => e.target.files?.[0] && void importFile(e.target.files[0])} />
       </label>
     </div>
   );

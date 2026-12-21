@@ -4,10 +4,11 @@ import { standings } from "../../engine/season.js";
 import type { StatLine } from "../../engine/types.js";
 import { Tabs, useGame } from "../App.js";
 import { DraftScreen } from "./Draft.js";
+import { AwardsScreen, LegendsScreen, NewsScreen } from "./Legacy.js";
 import { Logo } from "../Logo.js";
 import { abbrev, date, seasonLabel, team } from "../format.js";
 
-export type LeagueTab = "tabla" | "playoffs" | "resultados" | "lideres" | "draft" | "historial";
+export type LeagueTab = "tabla" | "playoffs" | "resultados" | "lideres" | "noticias" | "premios" | "leyendas" | "draft" | "historial";
 
 export function LeagueScreen({ tab, setTab }: { tab: LeagueTab; setTab: (t: LeagueTab) => void }) {
   const { game } = useGame();
@@ -16,7 +17,7 @@ export function LeagueScreen({ tab, setTab }: { tab: LeagueTab; setTab: (t: Leag
       <Tabs
         value={tab}
         onChange={setTab}
-        items={[["tabla", "Tabla"], ["playoffs", "Playoffs"], ["resultados", "Resultados"], ["lideres", "Líderes"], ["draft", game.phase === "draft" ? "Draft •" : "Draft"], ["historial", "Historial"]]}
+        items={[["tabla", "Tabla"], ["playoffs", "Playoffs"], ["resultados", "Resultados"], ["lideres", "Líderes"], ["noticias", "Noticias"], ["premios", "Premios"], ["leyendas", "Leyendas"], ["draft", game.phase === "draft" ? "Draft •" : "Draft"], ["historial", "Historial"]]}
       />
       {tab === "draft" && <DraftScreen />}
       {tab === "tabla" && <Standings />}
@@ -24,6 +25,9 @@ export function LeagueScreen({ tab, setTab }: { tab: LeagueTab; setTab: (t: Leag
       {tab === "resultados" && <Results />}
       {tab === "lideres" && <Leaders />}
       {tab === "historial" && <History />}
+      {tab === "noticias" && <NewsScreen />}
+      {tab === "premios" && <AwardsScreen />}
+      {tab === "leyendas" && <LegendsScreen />}
     </div>
   );
 }

@@ -15,13 +15,17 @@ export interface DraftPick {
 export const pickId = (p: Pick<DraftPick, "season" | "round" | "originalTeamId">): string =>
   `${p.season}-${p.round}-${p.originalTeamId}`;
 
-/** Selecciones de las próximas temporadas, cada equipo dueño de las suyas. */
+/** Selecciones de las próximas temporadas; las que ya se cambiaron en la vida real parten con su dueño real. */
 export function initialPicks(league: League, fromSeason: number, years = 7): DraftPick[] {
   const picks: DraftPick[] = [];
+  const idOf = new Map(league.teams.map((t) => [t.abbrev, t.id]));
   for (let s = fromSeason; s < fromSeason + years; s++) {
     for (const t of league.teams) {
-      picks.push({ season: s, round: 1, originalTeamId: t.id, ownerId: t.id });
-      picks.push({ season: s, round: 2, originalTeamId: t.id, ownerId: t.id });
+      for (const round of [1, 2] as const) {
+        const real = league.tradedPicks?.find((p) => p.season === s && p.round === round && p.original === t.abbrev);
+        const ownerId = (real && idOf.get(real.owner)) ?? t.id;
+        picks.push({ season: s, round, originalTeamId: t.id, ownerId });
+      }
     }
   }
   return picks;

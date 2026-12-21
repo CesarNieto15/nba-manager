@@ -1,4 +1,8 @@
+import { Capacitor } from "@capacitor/core";
+import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
+import { Share } from "@capacitor/share";
 import { del, get, set } from "idb-keyval";
+import { migrateGame } from "../engine/migrate.js";
 import type { GameState } from "../engine/state.js";
 
 /** Partidas guardadas en el teléfono (IndexedDB). */
@@ -34,7 +38,8 @@ export async function saveGame(id: string, game: GameState): Promise<void> {
 }
 
 export async function loadGame(id: string): Promise<GameState | undefined> {
-  return get<GameState>(gameKey(id));
+  const game = await get<GameState>(gameKey(id));
+  return game ? migrateGame(game) : undefined;
 }
 
 export async function deleteSave(id: string): Promise<void> {
@@ -42,12 +47,27 @@ export async function deleteSave(id: string): Promise<void> {
   await set(LIST_KEY, (await listSaves()).filter((s) => s.id !== id));
 }
 
-/** Exporta la partida a un archivo JSON (para pasarla a otro teléfono). */
-export function exportGame(game: GameState): void {
-  const blob = new Blob([JSON.stringify(game)], { type: "application/json" });
+/**
+ * Exporta la partida a un archivo JSON. En el teléfono abre el menú de
+ * compartir (Drive, WhatsApp, Archivos…); en el navegador lo descarga.
+ */
+export async function exportGame(game: GameState): Promise<void> {
+  const name = `nba-manager-${game.league.season}-${game.date}.json`;
+  const json = JSON.stringify(game);
+  if (Capacitor.isNativePlatform()) {
+    const { uri } = await Filesystem.writeFile({
+      path: name,
+      data: json,
+      directory: Directory.Cache,
+      encoding: Encoding.UTF8,
+    });
+    await Share.share({ title: "Partida de NBA Manager", files: [uri], dialogTitle: "Guardar o enviar la partida" });
+    return;
+  }
+  const blob = new Blob([json], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `nba-manager-${game.league.season}-${game.date}.json`;
+  a.download = name;
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

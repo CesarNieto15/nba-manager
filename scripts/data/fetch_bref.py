@@ -98,6 +98,9 @@ SHOOT_KEYS = ["pct_fga_00_03", "pct_fga_03_10", "pct_fga_10_16", "pct_fga_16_xx"
               "fg_pct_00_03", "fg_pct_03_10", "fg_pct_10_16", "fg_pct_16_xx"]
 
 
+ADV_KEYS = ["obpm", "dbpm", "bpm", "dws", "ws_per_48", "usg_pct", "drb_pct", "stl_pct", "blk_pct"]
+
+
 def season_stats(year: int) -> dict:
     """Estadísticas por jugador de una temporada (fila total si jugó en varios equipos)."""
     out: dict[str, dict] = {}
@@ -118,6 +121,16 @@ def season_stats(year: int) -> dict:
         seen.add(pid)
         if pid in out:
             out[pid]["shooting"] = {k: num(r.get(k)) for k in SHOOT_KEYS}
+    advanced = table_rows(fetch(f"leagues/NBA_{year}_advanced.html"), "advanced")
+    seen = set()
+    for r in advanced:
+        pid = r["pid"]
+        team = r.get("team_name_abbr") or r.get("team_id") or ""
+        if pid in seen and not team.endswith("TM"):
+            continue
+        seen.add(pid)
+        if pid in out:
+            out[pid]["advanced"] = {k: num(r.get(k)) for k in ADV_KEYS}
     return out
 
 

@@ -1,5 +1,6 @@
 import { CAP_2027, growCap, payroll, type CapSettings, type DeadMoney } from "./cap.js";
 import type { DraftPick, DraftState } from "./draft.js";
+import type { NewsItem, OwnerState, SeasonAwards } from "./legacy.js";
 import { Rng } from "./random.js";
 import type { SeasonState } from "./season.js";
 import type { League } from "./types.js";
@@ -91,6 +92,12 @@ export interface GameState {
   declinedTeamOptions: number[];
   history: SeasonSummary[];
   settings: { autoDraft: boolean };
+  /** Noticias de la liga (las más recientes al final). */
+  news?: NewsItem[];
+  /** Racha actual de cada equipo (+ victorias, - derrotas). */
+  streaks?: Record<number, number>;
+  awards?: SeasonAwards[];
+  owner?: OwnerState;
 }
 
 /** RNG reproducible: cada llamada usa una semilla distinta derivada del estado. */

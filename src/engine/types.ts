@@ -86,7 +86,17 @@ export interface Player {
   prospect?: number;
   /** Último equipo con el que tuvo contrato (para los derechos Bird al quedar libre). */
   lastTeamId?: number;
+  /** Equipos (abreviaturas) con los que jugó cada temporada. */
+  teamsBy?: Record<number, string[]>;
+  /** Premios ganados. */
+  awards?: { season: number; kind: AwardKind }[];
+  /** Mejor OVR interno de su carrera (desde que empezó la partida). */
+  peak?: number;
+  /** Temporada en que entró al salón de la fama. */
+  hof?: number;
 }
+
+export type AwardKind = "mvp" | "finalsMvp" | "dpoy" | "roy" | "sixth" | "mip" | "allNba1" | "allNba2" | "allNba3" | "champion";
 
 export interface Team {
   id: number;
@@ -105,6 +115,8 @@ export interface League {
   teams: Team[];
   players: Player[];
   nextPlayerId: number;
+  /** Selecciones de draft que ya cambiaron de dueño en la vida real (abreviaturas). */
+  tradedPicks?: { season: number; round: 1 | 2; original: string; owner: string }[];
 }
 
 export const emptyStatLine = (): StatLine => ({

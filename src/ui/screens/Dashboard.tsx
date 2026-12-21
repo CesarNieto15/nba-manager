@@ -5,6 +5,7 @@ import { standings } from "../../engine/season.js";
 import { capFor, teamPayroll } from "../../engine/state.js";
 import { useGame } from "../App.js";
 import { Logo } from "../Logo.js";
+import { NewsList, OwnerCard } from "./Legacy.js";
 import { abbrev, date, money, seasonLabel } from "../format.js";
 
 export function Dashboard() {
@@ -37,6 +38,8 @@ export function Dashboard() {
       ))}
 
       <SeasonGuide />
+
+      <OwnerCard />
 
       <section className="card team-hero">
         <Logo abbrev={team.abbrev} size={64} />
@@ -83,6 +86,14 @@ export function Dashboard() {
       )}
 
       <PayrollCard />
+
+      <section className="card">
+        <div className="row-between">
+          <h3>Noticias de la liga</h3>
+          <button className="link" onClick={() => go({ name: "league", tab: "noticias" })}>Ver todas ›</button>
+        </div>
+        <NewsList limit={4} />
+      </section>
 
       <section className="card">
         <div className="row-between">

@@ -8,6 +8,7 @@ import { saveGame } from "./store.js";
 import { Logo } from "./Logo.js";
 import { Dashboard } from "./screens/Dashboard.js";
 import { Inbox } from "./screens/Inbox.js";
+import { FiredScreen } from "./screens/Legacy.js";
 import { LeagueScreen, type LeagueTab } from "./screens/League.js";
 import { Market, type MarketTab } from "./screens/Market.js";
 import { PlayerView } from "./screens/PlayerView.js";
@@ -62,6 +63,7 @@ const STOP_TEXT: Record<StopReason, string> = {
   champion: "Terminaron los playoffs.",
   "free-agency": "Abrió la agencia libre.",
   "season-start": "¡Empezó la nueva temporada!",
+  fired: "El dueño te despidió.",
 };
 
 export function App() {
@@ -154,9 +156,9 @@ function GameShell({ saveId, game, onQuit }: { saveId: string; game: GameState; 
           <button className="icon-btn" onClick={() => go({ name: "settings" })} aria-label="Ajustes">⚙</button>
         </header>
 
-        <main className="content">{renderScreen(screen, replace)}</main>
+        <main className="content">{game.owner?.fired ? <FiredScreen /> : renderScreen(screen, replace)}</main>
 
-        <SimBar running={running} onStop={() => (stopRef.current = true)} />
+        {!game.owner?.fired && <SimBar running={running} onStop={() => (stopRef.current = true)} />}
 
         <nav className="bottomnav">
           <NavButton label="Inicio" icon="🏠" active={screen.name === "panel"} onClick={() => go({ name: "panel" })} />
@@ -191,9 +193,9 @@ function renderScreen(s: Screen, replace: (s: Screen) => void): ReactNode {
 }
 
 /** Pestañas fijas bajo la barra superior. */
-export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: [T, string][] }) {
+export function Tabs<T extends string>({ value, onChange, items, sticky = true }: { value: T; onChange: (v: T) => void; items: [T, string][]; sticky?: boolean }) {
   return (
-    <div className="tabs sticky">
+    <div className={sticky ? "tabs sticky" : "tabs"}>
       {items.map(([k, label]) => (
         <button key={k} className={value === k ? "active" : ""} onClick={() => onChange(k)}>{label}</button>
       ))}

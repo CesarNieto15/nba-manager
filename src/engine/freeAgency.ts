@@ -1,3 +1,4 @@
+import { addNews } from "./legacy.js";
 import { daysBetween, keyDates } from "./calendar.js";
 import { contractEnd, maxSalaryFor, minSalaryFor, ROSTER_MAX, ROSTER_MIN, salaryIn } from "./cap.js";
 import { clamp, Rng } from "./random.js";
@@ -54,6 +55,10 @@ export function sign(game: GameState, p: Player, teamId: number, salaries: numbe
   else if (method === "mid-level con espacio") game.mleUsed[teamId] = "room";
   delete game.asks[p.id];
   game.faOffers = game.faOffers.filter((o) => o.playerId !== p.id);
+  if (playerOvr(p) >= 55) {
+    const total = salaries.reduce((x, y) => x + y, 0);
+    addNews(game, "signing", `${p.name} firma con ${teamName(game, teamId)}: ${millions(total)} por ${salaries.length} año(s).`, [teamId]);
+  }
 }
 
 /** Entre el 1 de julio y el inicio de temporada, los contratos parten la temporada siguiente. */

@@ -2,6 +2,7 @@ import { addDays, addMonth, keyDates } from "./calendar.js";
 import { CAP_2027, contractEnd, growCap, minSalaryFor, ROSTER_MAX, ROSTER_MIN, salaryIn } from "./cap.js";
 import { bestAvailable, buildDraftOrder, generateDraftClass, initialPicks, prospects, signDraftee } from "./draft.js";
 import { askFor, fixAiRosters, freeAgencyDay, freeAgents, releasePlayer, sign } from "./freeAgency.js";
+import { addNews, evaluateOwner, finalsAwards, inductHallOfFame, newOwner, ownerGoalFor, regularSeasonAwards, trackStreaks, updatePeaks } from "./legacy.js";
 import { endOfSeason } from "./progression.js";
 import { clamp } from "./random.js";
 import { playerOvr } from "./ratings.js";
@@ -18,7 +19,8 @@ export type StopReason =
   | "season-end" // terminó la temporada regular
   | "champion" // terminaron los playoffs
   | "free-agency" // abrió el mercado
-  | "season-start"; // empezó una nueva temporada
+  | "season-start" // empezó una nueva temporada
+  | "fired"; // el dueño te despidió
 
 export function newGame(league: League, userTeamId: number, seed: number): GameState {
   const game: GameState = {
@@ -43,12 +45,16 @@ export function newGame(league: League, userTeamId: number, seed: number): GameS
     declinedTeamOptions: [],
     history: [],
     settings: { autoDraft: false },
+    news: [],
+    streaks: {},
+    awards: [],
   };
   if (!game.caps[league.season]) game.caps[league.season] = capFor(game, league.season);
   generateDraftClass(league, league.season, rngFor(game));
   // Las plantillas reales pueden traer más de 15 contratos: la IA ajusta las suyas; la tuya la decides tú.
   fixAiRosters(game, rngFor(game));
-  sendMessage(game, "info", "¡Bienvenido!", `Eres el nuevo gerente general de ${teamName(game, userTeamId)}. La temporada empieza hoy.`);
+  game.owner = newOwner(game);
+  sendMessage(game, "info", "¡Bienvenido!", `Eres el nuevo gerente general de ${teamName(game, userTeamId)}. La temporada empieza hoy. Objetivo del dueño: ${game.owner.goal.text}.`);
   const count = teamPayroll(game, userTeamId).standardCount;
   if (count > ROSTER_MAX) sendMessage(game, "contract", "Plantilla sobre el máximo", `Tienes ${count} contratos estándar y el máximo es ${ROSTER_MAX}. Corta o intercambia jugadores: si no, antes de la próxima temporada se cortará automáticamente al de menor valor.`);
   return game;
@@ -80,8 +86,14 @@ export function advanceDay(game: GameState): StopReason | null {
 function seasonDay(game: GameState): StopReason | null {
   const rng = rngFor(game);
   const before = game.phase;
-  const injuredBefore = new Set(userRoster(game).filter((p) => p.injuryGames > 0).map((p) => p.id));
+  const injuredBefore = new Set(game.league.players.filter((p) => p.injuryGames > 0).map((p) => p.id));
+  const gamesBefore = game.season.games.length;
   simDay(game.league, game.season, rng);
+  trackStreaks(game, gamesBefore);
+  for (const p of game.league.players) {
+    if (p.teamId === null || p.injuryGames < 8 || injuredBefore.has(p.id) || playerOvr(p) < 57) continue;
+    addNews(game, "injury", `${p.name} (${teamName(game, p.teamId)}) se lesiona: fuera unos ${p.injuryGames} partidos.`, [p.teamId]);
+  }
   game.date = addDays(keyDates(game.league.season).seasonStart, game.season.day);
 
   for (const p of userRoster(game)) {
@@ -101,7 +113,9 @@ function seasonDay(game: GameState): StopReason | null {
   if (game.season.phase === "playin" && before === "regular") {
     game.phase = "playin";
     const rec = game.season.records[game.userTeamId]!;
-    sendMessage(game, "result", "Fin de la temporada regular", `Tu equipo terminó ${rec.w}-${rec.l}.`);
+    const awards = regularSeasonAwards(game);
+    const name = (id?: number) => game.league.players.find((p) => p.id === id)?.name ?? "desierto";
+    sendMessage(game, "result", "Fin de la temporada regular", `Tu equipo terminó ${rec.w}-${rec.l}. MVP: ${name(awards.mvp)}. Defensor del Año: ${name(awards.dpoy)}. Novato del Año: ${name(awards.roy)}.`);
     return "season-end";
   }
   if (game.season.phase === "playoffs") game.phase = "playoffs";
@@ -149,6 +163,10 @@ function finishSeason(game: GameState): StopReason {
   const userResult = roundReached(game, game.userTeamId);
   game.history.push({ season: game.league.season, champion, runnerUp, userWins: rec.w, userLosses: rec.l, userResult });
   sendMessage(game, "result", `${teamName(game, champion)}, campeón`, `${teamName(game, champion)} gana las finales a ${teamName(game, runnerUp)}. Tu equipo: ${userResult}.`);
+  finalsAwards(game, champion);
+  updatePeaks(game);
+  const verdict = evaluateOwner(game, userResult);
+  sendMessage(game, "info", verdict.fired ? "Estás despedido" : "Evaluación del dueño", verdict.message);
 
   // Orden del draft: del peor al mejor récord, lotería para los 14 sin playoffs.
   const rng = rngFor(game);
@@ -203,6 +221,9 @@ export function userDraftPick(game: GameState, playerId: number): string | null 
 
 function finishDraft(game: GameState): StopReason | null {
   const season = game.draft!.season;
+  const first = game.draft!.slots[0];
+  const firstPlayer = game.league.players.find((p) => p.id === first?.playerId);
+  if (first && firstPlayer) addNews(game, "draft", `${teamName(game, first.ownerId)} elige a ${firstPlayer.name} con la primera selección del draft ${season}.`, [first.ownerId]);
   for (const p of prospects(game.league, season)) {
     p.prospect = undefined; // los no elegidos quedan como agentes libres
     p.exp = 0;
@@ -315,7 +336,12 @@ function startLeagueYear(game: GameState): StopReason {
   const notable = game.league.players.filter((p) => !p.retired && playerOvr(p) >= 60).map((p) => p.id);
   const { retired } = endOfSeason(game.league, rng);
   const famous = retired.filter((p) => notable.includes(p.id)).map((p) => p.name);
-  if (famous.length) sendMessage(game, "info", "Retiros", `Se retiran: ${famous.join(", ")}.`);
+  if (famous.length) {
+    sendMessage(game, "info", "Retiros", `Se retiran: ${famous.join(", ")}.`);
+    addNews(game, "retire", `Se retiran: ${famous.join(", ")}.`);
+  }
+  const hof = inductHallOfFame(game, retired);
+  if (hof.length) sendMessage(game, "info", "Salón de la fama", `Nuevos miembros: ${hof.map((p) => p.name).join(", ")}.`);
   for (const p of game.league.players) if (p.teamId !== null && !p.retired) p.exp++;
 
   const prev = capFor(game, game.league.season - 1);
@@ -367,7 +393,10 @@ function startSeason(game: GameState): StopReason {
   game.season = newSeason(game.league, game.seed + game.league.season);
   game.phase = "regular";
   game.date = keyDates(game.league.season).seasonStart;
-  sendMessage(game, "info", `Empieza la temporada ${game.league.season - 1}-${String(game.league.season).slice(2)}`, "¡A jugar!");
+  game.streaks = {};
+  game.owner ??= newOwner(game);
+  game.owner.goal = ownerGoalFor(game);
+  sendMessage(game, "info", `Empieza la temporada ${game.league.season - 1}-${String(game.league.season).slice(2)}`, `¡A jugar! Objetivo del dueño: ${game.owner.goal.text}.`);
   return "season-start";
 }
 
@@ -444,8 +473,10 @@ export function* simulateSteps(game: GameState, target: SimTarget, stopOn: StopR
   };
   let days = 0;
   for (let guard = 0; guard < 800 && !done(); guard++) {
+    if (game.owner?.fired) return { days, stop: "fired" };
     const before = game.date;
     const stop = advanceDay(game);
+    if (game.owner?.fired) return { days, stop: "fired" };
     if (game.date !== before) days++;
     if (stop === "draft-pick") return { days, stop };
     if (stop && stopOn.includes(stop)) return { days, stop };

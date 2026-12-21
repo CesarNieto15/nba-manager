@@ -1,6 +1,7 @@
 import { addDays, keyDates } from "./calendar.js";
 import { salaryIn } from "./cap.js";
 import { pickId, pickValue, type DraftPick } from "./draft.js";
+import { addNews } from "./legacy.js";
 import { Rng } from "./random.js";
 import { show } from "./display.js";
 import { playerOvr } from "./ratings.js";
@@ -124,6 +125,10 @@ export function executeTrade(game: GameState, trade: Trade): void {
     for (const id of from.pickIds) pickById(game, id)!.ownerId = to.teamId;
   }
   for (const t of game.league.teams) if (t.rotation) t.rotation = t.rotation.filter((id) => playerById(game, id)?.teamId === t.id);
+  const moved = [...a.playerIds, ...b.playerIds].map((id) => playerById(game, id)!);
+  if (moved.some((p) => playerOvr(p) >= 52)) {
+    addNews(game, "trade", `Cambio: ${teamName(game, a.teamId)} recibe ${describeSide(game, b)}; ${teamName(game, b.teamId)} recibe ${describeSide(game, a)}.`, [a.teamId, b.teamId]);
+  }
 }
 
 export function describeSide(game: GameState, side: TradeSide): string {

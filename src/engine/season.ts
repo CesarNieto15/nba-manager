@@ -86,9 +86,15 @@ function playOne(league: League, state: SeasonState, home: number, away: number,
   for (const teamId of [home, away]) {
     for (const p of rosterOf(league, teamId)) if (p.injuryGames > 0) p.injuryGames--;
   }
-  for (const side of [result.home, result.away]) {
+  for (const [side, teamId] of [[result.home, home], [result.away, away]] as const) {
+    const abbrev = teamById(league, teamId).abbrev;
     for (const [pid, line] of side.box) {
       const p = byId.get(pid)!;
+      if (!playoffs && line.min > 0) {
+        p.teamsBy ??= {};
+        const list = (p.teamsBy[state.season] ??= []);
+        if (list[list.length - 1] !== abbrev) list.push(abbrev);
+      }
       const bucket = playoffs ? p.playoffStats : p.stats;
       bucket[state.season] ??= emptyStatLine();
       addStatLine(bucket[state.season]!, line);
