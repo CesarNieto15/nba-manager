@@ -1,6 +1,4 @@
-import { Capacitor } from "@capacitor/core";
-import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
-import { Share } from "@capacitor/share";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { del, get, set } from "idb-keyval";
 import { migrateGame } from "../engine/migrate.js";
 import type { GameState } from "../engine/state.js";
@@ -47,6 +45,9 @@ export async function deleteSave(id: string): Promise<void> {
   await set(LIST_KEY, (await listSaves()).filter((s) => s.id !== id));
 }
 
+/** Plugin propio (MainActivity.java): escribe el archivo y abre el menú de compartir. */
+const SaveShare = registerPlugin<{ share(o: { name: string; data: string }): Promise<{ path: string }> }>("SaveShare");
+
 /**
  * Exporta la partida a un archivo JSON. En el teléfono abre el menú de
  * compartir (Drive, WhatsApp, Archivos…); en el navegador lo descarga.
@@ -55,13 +56,7 @@ export async function exportGame(game: GameState): Promise<void> {
   const name = `nba-manager-${game.league.season}-${game.date}.json`;
   const json = JSON.stringify(game);
   if (Capacitor.isNativePlatform()) {
-    const { uri } = await Filesystem.writeFile({
-      path: name,
-      data: json,
-      directory: Directory.Cache,
-      encoding: Encoding.UTF8,
-    });
-    await Share.share({ title: "Partida de NBA Manager", files: [uri], dialogTitle: "Guardar o enviar la partida" });
+    await SaveShare.share({ name, data: json });
     return;
   }
   const blob = new Blob([json], { type: "application/json" });
